@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Escapade</title>
+<meta name="claude:search" content="Carnet de voyage et de sorties à partager : programme jour par jour, comparateur de transports, questionnaire de goûts, carte avec icônes et photos, adresses à noter, prix relevés, dépenses à partager et discussion. On y ajoute des lieux, on vote, on donne son avis et on voit qui doit quoi. Bandeau illustré, bleu indigo et vermillon. Ressemble à un planificateur de voyage de groupe.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#1f2a6b">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icone.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700;900&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="leaflet.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#11153a);--ink:light-dark(#171d4a,#eef0ff);--soft:light-dark(#5a5f86,#b3b8de);--line:light-dark(#dcdeee,#333a72);--tint:light-dark(#ffe9e8,#282e63);--ind:#1f2a6b;--ver:light-dark(#d5331f,#ff7a66);--btn:#d5331f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;padding-bottom:88px}
+h1,h2,h3,dialog h2{font-family:"Zen Maru Gothic",system-ui,sans-serif;font-weight:900;line-height:1.1;margin:0;text-wrap:balance}
+h2{font-size:26px}h3{font-size:18px}p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:22px;border:1.5px solid var(--line);background:var(--bg);padding:0 16px;font-weight:700}
+button.go{background:var(--btn);border-color:var(--btn);color:#fff}
+button.txt{border:0;background:none;padding:0 8px;color:var(--ver)}
+:focus-visible{outline:3px solid var(--ver);outline-offset:2px}
+a{color:var(--ver);font-weight:700}
+.w{max-width:1040px;margin:auto;padding:0 max(16px,3vw)}
+header{background:var(--ind);color:#fff;position:relative;overflow:hidden}
+header svg{position:absolute;inset:0;width:100%;height:100%}
+header .w{position:relative;min-height:250px;display:flex;flex-direction:column;justify-content:space-between;padding-block:14px 18px}
+.top{display:flex;gap:8px;justify-content:space-between;align-items:center}
+header select,header button{background:#fff;color:#171d4a;border:0;min-height:44px;border-radius:22px;padding:0 16px;font-weight:700;max-width:62vw}
+header h1{font-size:clamp(34px,7vw,52px)}
+.big{align-self:flex-start;background:var(--ind);border-radius:18px;padding:14px 20px;margin-top:60px}
+main{padding-top:24px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.days{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 14px;scroll-snap-type:x proximity}
+.days button{flex:none;scroll-snap-align:start;border-radius:14px;padding:6px 12px;line-height:1.2;text-align:center;min-width:62px}
+.days b{display:block;font:900 20px "Zen Maru Gothic",sans-serif}
+.days small{font-size:13px;font-weight:500}
+[aria-pressed=true]{background:var(--ind)!important;color:#fff!important;border-color:var(--ind)!important}
+.note{background:var(--tint);border-radius:14px;padding:12px 16px;margin-bottom:16px}
+.list{display:grid;border-top:1.5px solid var(--line)}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:14px 0;border-bottom:1.5px solid var(--line);align-items:start}
+.it p{color:var(--soft)}.it .act{display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1;align-items:center}
+.it .act button,.it .act a{min-height:44px;display:inline-flex;align-items:center}
+.val{font:900 18px "Zen Maru Gothic",sans-serif;text-align:right;white-space:nowrap}
+.two .val,.two .val small{white-space:normal}.val small{display:block;font:500 13px "Zen Kaku Gothic New",sans-serif;color:var(--soft)}
+.tag{display:inline-block;background:var(--tint);border-radius:8px;padding:1px 8px;font-size:14px;font-weight:700}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:28px}
+.opt{padding:14px 0;border-bottom:1.5px solid var(--line)}.opt .bar{margin:0 0 6px}
+.ba{display:grid;grid-template-columns:52px minmax(0,1fr) minmax(108px,auto);gap:10px;align-items:center;font-size:15px}.ba i{display:block;height:12px;border-radius:6px;background:light-dark(#5566b4,#8c9cf0)}.ba i.p{background:var(--btn)}.ba span:last-child{text-align:right;font-weight:700}
+.chips{align-items:center;display:flex;flex-wrap:wrap;gap:8px}
+.empty{padding:28px 0;color:var(--soft);max-width:52ch}
+.msg{max-width:78%;background:var(--tint);border-radius:18px 18px 18px 4px;padding:9px 14px;margin:8px 0;width:fit-content;overflow-wrap:anywhere}
+.msg.me{margin-left:auto;background:var(--ind);color:#fff;border-radius:18px 18px 4px 18px}
+.msg small{display:block;font-size:13px;opacity:.8}
+.it.ph{grid-template-columns:96px minmax(0,1fr) auto}.vig{width:96px;height:96px;padding:0;border:0;border-radius:14px;overflow:hidden;display:grid;place-items:center;color:#fff}.vig img{width:100%;height:100%;object-fit:cover}.vig svg{width:40px;height:40px}
+.it .t{overflow-wrap:break-word}@media(max-width:520px){.it.ph{grid-template-columns:80px minmax(0,1fr)}.it.ph .vig{width:80px;height:80px}.it.ph .val{grid-column:2;text-align:left}}
+.rail{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;margin:12px 0 4px}.rail button{flex:none;display:flex;gap:7px;align-items:center}.rail svg,.pin svg{width:20px;height:20px}
+.ic{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#map{height:min(62vh,620px);min-height:340px;border-radius:18px;position:relative;z-index:0;isolation:isolate;background:light-dark(#d6e8f7,#1b2452);font:inherit}
+.pin{display:grid;place-items:center;color:#fff;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);box-shadow:0 2px 5px #0006;border:2px solid #fff}.pin svg{transform:rotate(45deg)}.pin.new{border-style:dashed;opacity:.92}
+.ville{font:900 14px "Zen Maru Gothic",sans-serif;color:#171d4a;background:#fff;border:0;border-radius:8px;box-shadow:none;padding:2px 7px}.ville:before{display:none}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--bg);color:var(--ink)}.leaflet-popup-content{margin:12px;font:15px/1.4 "Zen Kaku Gothic New",sans-serif;width:230px!important}.leaflet-popup-content h3{margin:8px 0 2px}.leaflet-popup-content p{margin:0 0 6px!important}.leaflet-popup-content .vig{width:100%;height:120px}.leaflet-popup-content a{color:var(--ver)}
+.grande{width:100%;max-height:52vh;object-fit:contain;border-radius:14px;margin:12px 0;background:var(--tint)}
+.choix{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:12px 0}.choix button{padding:0;height:110px;border-radius:12px;overflow:hidden}.choix img{width:100%;height:100%;object-fit:cover}
+.mw{margin:10px 0;display:grid;justify-items:start}.mw.me{justify-items:end}.mw .msg{margin:0}
+.mw .rx{min-height:36px;border:0;background:none;padding:0 8px;font-size:14px;font-weight:500;color:var(--soft)}.rx b{font-size:17px}
+.msg blockquote{margin:4px 0;padding:4px 10px;border-left:3px solid currentColor;opacity:.8;font-size:15px}
+.fiche{display:block;width:min(100%,300px);text-align:left;border-radius:12px;margin:6px 0 2px;padding:10px 14px;background:var(--bg);color:var(--ink);line-height:1.35}
+.fiche b{display:block;font:900 17px "Zen Maru Gothic",sans-serif}.fiche span{font-weight:500;color:var(--soft);font-size:15px;display:block}
+.voc{display:flex;gap:10px;align-items:center;background:var(--bg);color:var(--ink);margin-top:4px}
+.emo{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.emo button{font-size:24px;padding:0 12px;min-width:52px}
+.pt{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--btn);color:#fff;font-size:13px;position:absolute;top:6px;left:calc(50% + 8px)}nav button{position:relative}
+.rec{font:900 40px "Zen Maru Gothic",sans-serif;margin:14px 0}
+.send{display:flex;gap:8px;margin-top:14px}.send input{flex:1}
+input:not([type=checkbox]),select,textarea{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);padding:8px 12px;font-size:16px}
+textarea{min-height:84px;resize:vertical}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--btn)}
+label{display:block;font-weight:700;margin:12px 0 4px}label.ck{display:flex;gap:10px;align-items:center;font-weight:500;min-height:44px;margin:0}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1.5px solid var(--line);z-index:5}
+nav div{max-width:640px;margin:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+nav button{border:0;border-radius:0;padding:8px 0;min-height:62px;font-size:13px;display:grid;justify-items:center;align-content:center;gap:2px;background:none!important;color:var(--soft)!important}
+nav button[aria-current=page]{color:var(--ver)!important}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+dialog{border:0;border-radius:22px;padding:22px;width:min(94vw,520px);max-height:88vh;background:var(--bg);color:var(--ink);overflow:auto}
+dialog::backdrop{background:#0a0d2bb0}
+.end{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:18px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+#toast{position:fixed;inset:auto 16px 78px;margin:auto;width:fit-content;max-width:92vw;background:#171d4a;color:#fff;border-radius:16px;padding:8px 18px;display:flex;gap:10px;align-items:center;z-index:9;min-height:48px}
+#toast[hidden]{display:none}#toast button{background:none;border:0;color:#ffb3a8}
+.err{color:var(--ver);font-weight:700;margin-top:10px}
+@media(max-width:600px){body:not([data-tab=prog]) header .w{min-height:0;padding-block:10px 0}body:not([data-tab=prog]) .big{margin-top:10px;padding:10px 16px;border-radius:14px 14px 0 0}body:not([data-tab=prog]) header h1{font-size:24px}body:not([data-tab=prog]) main{padding-top:16px}}
+</style></head><body>
+<header><div id="scene"></div><div class="w"><div class="top"><select id="trip" aria-label="Choisir un carnet"></select><button id="more">Partager</button></div><div class="big"><h1 id="name"></h1><p id="sub"></p></div></div></header>
+<main class="w" id="main"></main>
+<nav aria-label="Rubriques"><div id="nav"></div></nav>
+<div id="toast" role="status" hidden></div>
+<dialog id="dlg"></dialog>
+<script src="leaflet.js"></script><script src="japon.js"></script>
+<!--DEPART-->
+<script>
+{
+const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(36).padStart(2,'0')).join('').slice(0,30);
+const pad=n=>String(n).padStart(2,'0'), iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()), at=s=>new Date(s+'T12:00');
+const fd=(s,o)=>s?at(s).toLocaleDateString('fr-FR',o||{weekday:'long',day:'numeric',month:'long'}):'';
+const link=u=>/^https:\/\//i.test(u||'')?u:'';
+const TRIAL=!!(self.DEPART||self.claude);                       // version d'essai ouverte dans Claude
+const KEY='escapade.v1';
+const TYPES={visite:'Visite',resto:'Resto',bar:'Bar',boite:'Boîte de nuit',marche:'Marché',magasin:'Magasin',activite:'Activité',logement:'Logement',trajet:'Trajet'};
+/* couleur, dessin, et filtre OpenStreetMap de chaque catégorie */
+const CAT={visite:['#3d4c9c','M3 21h18M5 21V10M10 21V10M14 21V10M19 21V10M3 10l9-6 9 6z','["tourism"~"^(museum|attraction|viewpoint|gallery)$"]'],
+ resto:['#c62f1c','M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-8M17 13c-3 0-3-10 0-10z','["amenity"~"^(restaurant|fast_food|food_court)$"]'],
+ bar:['#8a2f7a','M4 4h16l-8 9zM12 13v7M8 20h8','["amenity"~"^(bar|pub)$"]'],
+ boite:['#5b2bb0','M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0','["amenity"="nightclub"]'],
+ marche:['#a35a00','M3 9l2-5h14l2 5M3 9h18M5 9v11h14V9M9 20v-6h6v6','["amenity"="marketplace"]'],
+ magasin:['#b0245c','M5 8h14l1 13H4zM9 8V6a3 3 0 0 1 6 0v2','["shop"~"^(department_store|mall|clothes|gift|books|cosmetics|variety_store|second_hand|shoes|music)$"]'],
+ activite:['#00707a','M4 7h16v4a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4zM14 7v11','["amenity"~"^(theatre|cinema|public_bath|karaoke_box|arts_centre)$"]'],
+ logement:['#1f6b45','M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6M7 12h.01','["tourism"~"^(hotel|hostel|guest_house)$"]'],
+ trajet:['#4a4f73','M6 4h12v12H6zM6 11h12M9 20l-2-4M15 20l2-4']};
+const ic=t=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${(CAT[t]||CAT.visite)[1]}"/></svg>`;
+/* Positions : [lat, lng, 1 si approximatif] et article Wikipédia pour la photo */
+const LIEUX={'Musée Edo-Tokyo':[35.6966,139.7957,0,'Edo-Tokyo Museum'],'Yatai de Nakasu et Tenjin':[33.5904,130.4068,1,'Yatai (food cart)'],'Marché Hirome':[33.5606,133.5357],'Marché du dimanche':[33.5617,133.539,1],'Château de Kochi':[33.5607,133.5314,0,'Kōchi Castle'],'Plage de Katsurahama':[33.4973,133.5746,0,'Katsurahama'],
+'Parc et musée de la Paix':[34.3927,132.4524,0,'Hiroshima Peace Memorial Park'],'Île de Miyajima':[34.296,132.3198,0,'Itsukushima Shrine'],'Dotonbori':[34.6687,135.5013,0,'Dōtonbori'],
+'Tournoi de sumo':[35.6969,139.7933,0,'Ryōgoku Kokugikan'],'Fête Sanja Matsuri':[35.715,139.7975,0,'Sanja Matsuri'],'Golden Gai':[35.694,139.7047,0,'Shinjuku Golden Gai'],'Harmonica Yokocho':[35.704,139.5795,1],'Yanaka et sa rue commerçante':[35.7276,139.7654,1,'Yanaka, Tokyo'],'Marché de Tsukiji':[35.6655,139.7707,0,'Tsukiji'],'Gyoza no Nikutaro':[35.6959,139.7576,1],'Kappabashi, rue de la cuisine':[35.714,139.7886,1,'Kappabashi-dori'],'Vue gratuite de la mairie de Tokyo':[35.6896,139.6917,0,'Tokyo Metropolitan Government Building'],'Shibuya Sky':[35.6585,139.7023,0,'Shibuya Scramble Square'],'Bains Koganeyu':[35.7,139.817,1],'DJ Bar Bridge':[35.659,139.6995,1],'No Room For Squares':[35.6616,139.6677,1],'Musée d’architecture en plein air':[35.716,139.5125,0,'Edo-Tokyo Open Air Architectural Museum'],'Musée Ghibli':[35.6962,139.5704,0,'Ghibli Museum'],'Musée Yayoi Kusama':[35.703,139.7265,1]};
+const VILLES={Tokyo:[35.681,139.767],Osaka:[34.694,135.502],Hiroshima:[34.394,132.459],Fukuoka:[33.59,130.401],Kochi:[33.559,133.531],Kyoto:[35.011,135.768],Nara:[34.685,135.805],Paris:[48.8566,2.3522],Copenhague:[55.676,12.568]};
+const ETATS={idee:'Idée',verifier:'À vérifier',reserve:'Réservé',fait:'Fait'};
+/* ---------- Trajets relevés le 24/12/2026 : [ville, ville, moyen, minutes, prix mini, prix maxi, note] en yens, par personne, aller simple ---------- */
+const EK='https://ekitan.com/en/article/',MA='https://mileasia.com/japan/',KO='https://kochike.jp/en/column/313625/',TB='https://www.tosaden.co.jp/multilingual/en/bus/express/route.html',JG='https://www.japan-guide.com/e/e5603.html';
+const TRAJ=[
+ ['Tokyo','Osaka','Train rapide',150,14700,14700,'De gare à gare.',EK+'tokyo-to-osaka-shinkansen'],
+ ['Tokyo','Osaka','Avion',270,5000,25000,'4 à 5 h avec les aéroports.',MA+'tokyo-to-osaka/'],
+ ['Tokyo','Osaka','Bus de nuit',510,3000,6000,'Économise une nuit d’hôtel.',MA+'tokyo-to-osaka/'],
+ ['Tokyo','Hiroshima','Train rapide',224,18540,18540,'De gare à gare.',EK+'tokyo-to-hiroshima-shinkansen'],
+ ['Tokyo','Hiroshima','Avion',225,9340,21340,'Avec les aéroports et la navette (1 340 ¥).',MA+'tokyo-to-hiroshima/'],
+ ['Tokyo','Hiroshima','Bus de nuit',510,5000,8000,'Économise une nuit d’hôtel.',MA+'tokyo-to-hiroshima/'],
+ ['Tokyo','Fukuoka','Train rapide',295,23810,23810,'De gare à gare, sans changement.',EK+'tokyo-to-hakata-shinkansen'],
+ ['Tokyo','Fukuoka','Avion',195,7000,30000,'3 h à 3 h 30 avec les aéroports. Compagnies à bas prix : 7 000 à 20 000 ¥.',MA+'tokyo-to-fukuoka/'],
+ ['Osaka','Hiroshima','Train rapide',90,10000,11000,'De gare à gare.',EK+'osaka-to-hiroshima-shinkansen'],
+ ['Hiroshima','Fukuoka','Train rapide',70,8570,9630,'De gare à gare.',EK+'hiroshima-to-hakata-shinkansen'],
+ ['Osaka','Fukuoka','Train rapide',150,15740,15740,'De gare à gare.',EK+'osaka-to-hakata-shinkansen'],
+ ['Tokyo','Kochi','Avion',210,5500,34000,'Avec les aéroports. Navette en plus (900 ¥).',JG],
+ ['Tokyo','Kochi','Train',360,21000,21000,'Un changement à Okayama.',JG],
+ ['Tokyo','Kochi','Bus de nuit',720,8900,14500,'Environ 12 h.',JG],
+ ['Osaka','Kochi','Train',215,null,null,'Un changement à Okayama.',KO],
+ ['Osaka','Kochi','Bus',300,6900,6900,'Départ et arrivée en centre-ville.',TB],
+ ['Hiroshima','Kochi','Bus',260,7500,7500,'Deux bus par jour dans chaque sens.',TB]
+].map(([a,b,mode,min,lo,hi,note,url])=>({a,b,mode,min,lo,hi,note,url,cur:'JPY'}));
+/* ---------- Questionnaire et idées pour Tokyo ---------- */
+const ENV={manger:'Bien manger',marches:'Marchés et petites rues',bars:'Bars et soirées',musique:'Concerts et jazz',histoire:'Histoire et architecture',vues:'Belles vues',bains:'Bains et détente',boutiques:'Boutiques',pop:'Manga et animation',fete:'Fêtes et sport',art:'Art moderne',nature:'Parcs et jardins'};
+const EVI={art:'Art moderne',foule:'La foule',marche:'Les longues marches',cher:'Les activités payantes'};
+const TK=[
+ ['Tournoi de sumo','activite','Ryogoku','Du 9 au 23 mai 2027. Vente des billets à partir du 10 avril.','fete histoire','cher foule','https://en.japantravel.com/tokyo/tokyo-grand-sumo-may-tournament/58931'],
+ ['Fête Sanja Matsuri','activite','Asakusa','Du 14 au 16 mai 2027. Grande fête de quartier.','fete histoire marches','foule','https://www.japan-guide.com/event/?aMONTH=5&aYEAR=2027'],
+ ['Golden Gai','bar','Shinjuku','Plus de 250 bars minuscules dans sept ruelles.','bars',''],
+ ['Harmonica Yokocho','resto','Kichijoji','Ruelles de petits restos et de bars, au nord de la gare.','manger bars marches',''],
+ ['Yanaka et sa rue commerçante','visite','Yanaka','Vieilles maisons, rues rétro et petites boutiques.','histoire marches boutiques',''],
+ ['Marché de Tsukiji','marche','Tsukiji','Poissons, sushis et plats à emporter.','manger marches','foule'],
+ ['Gyoza no Nikutaro','resto','Jimbocho','Raviolis grillés. Repas possible à moins de 1 000 ¥.','manger',''],
+ ['Kappabashi, rue de la cuisine','magasin','Asakusa','Vaisselle, lanternes et faux plats en plastique.','boutiques manger',''],
+ ['Vue gratuite de la mairie de Tokyo','visite','Shinjuku','Observatoires gratuits, projections sur la façade le soir.','vues histoire',''],
+ ['Shibuya Sky','activite','Shibuya','Terrasse panoramique payante, à réserver en ligne.','vues','cher foule'],
+ ['Bains Koganeyu','activite','Kinshicho','Bain public rénové, tatouages acceptés, bière artisanale sur place.','bains bars',''],
+ ['DJ Bar Bridge','bar','Shibuya','Bar avec DJ, vue sur le grand carrefour.','bars musique vues',''],
+ ['No Room For Squares','bar','Shimokitazawa','Petit bar de jazz.','musique bars',''],
+ ['Musée d’architecture en plein air','visite','Koganei','De vraies maisons anciennes, déplacées dans un parc.','histoire nature','marche'],
+ ['Musée Ghibli','activite','Mitaka','Billets à acheter à l’avance.','pop','cher'],
+ ['Musée Yayoi Kusama','visite','Waseda','Billets sur le site du musée seulement.','art','art cher']
+].map(([name,type,city,note,t,no,url],i)=>({k:'tk'+i,name,type,city,note,t:t.split(' '),no:no.split(' ').filter(Boolean),url:url||'https://www.timeout.com/tokyo/things-to-do/88-things-to-do-in-tokyo-2026'}));
+
+/* ---------- Contenu de départ ---------- */
+const J=(id,name,type,city,note,url,more)=>({id,t:'lieu',name,type,city,note,url,etat:'idee',ts:1,...more});
+const PLUS=[
+ J('h1','Parc et musée de la Paix','visite','Hiroshima','Le lieu de mémoire de la ville. Tarif et horaires à vérifier.','https://dive-hiroshima.com/en/'),
+ J('h2','Île de Miyajima','visite','Hiroshima','Le grand portail rouge dans la mer. On y va en ferry.','https://dive-hiroshima.com/en/'),
+ J('o1','Dotonbori','resto','Osaka','Le quartier des enseignes lumineuses et de la cuisine de rue.','https://viatravelers.com/compare/osaka-vs-fukuoka/')];
+const START={trips:[{id:'japon'},{id:'paris'}],items:{
+ japon:Object.fromEntries([
+  {id:'meta',t:'meta',name:'Japon',scene:'japon',cur:'JPY',ts:1},
+  J('j1','Musée Edo-Tokyo','visite','Tokyo','L’histoire de la ville. Rouvert en 2026 après quatre ans de travaux. Station Ryogoku. Horaires et tarif à vérifier.','https://edolegacytravel.metro.tokyo.lg.jp/spots/edo-tokyo-museum/'),
+  J('j2','Yatai de Nakasu et Tenjin','resto','Fukuoka','Petits comptoirs de rue, une dizaine de places chacun. À partir de 18 h environ.','https://www.japan.travel/en/spot/273/'),
+  J('j3','Marché Hirome','marche','Kochi','On achète à plusieurs stands et on mange aux grandes tables. 8 h à 23 h, dès 7 h le dimanche ; chaque stand a ses horaires.','https://www.city.kochi.kochi.jp/kochi-city-travel-guide/enjoy-hirome-market/'),
+  J('j4','Marché du dimanche','marche','Kochi','Environ 500 stands sur 1 km, près du château. Le dimanche, 5 h à 18 h d’avril à septembre.','https://www.city.kochi.kochi.jp/kochi-city-travel-guide/sunday-market-2/',{prix:0,cur:'JPY'}),
+  J('j5','Château de Kochi','visite','Kochi','Donjon d’origine. 9 h à 17 h, dernière entrée 16 h 30.','https://watabi.org/en/articles/kochi-guide',{prix:500,cur:'JPY'}),
+  J('j6','Plage de Katsurahama','visite','Kochi','Belle à voir, mais baignade déconseillée : forts courants. 30 à 40 min en bus.','https://watabi.org/en/articles/kochi-guide',{prix:0,cur:'JPY'}),...PLUS
+ ].map(x=>[x.id,x])),
+ paris:Object.fromEntries([
+  {id:'meta',t:'meta',name:'Sorties à Paris',scene:'paris',cur:'EUR',ts:1},
+  ...[['Shinko','resto'],['Pink Koï','resto'],['Tricotin','resto'],['Corcoran’s','bar'],['L’Alimentation générale','bar'],['Le Comptoir général','bar']].map((a,i)=>J('p'+i,a[0],a[1],'Paris','Vérifie qu’elle est ouverte avant d’y aller.','',{etat:'verifier'}))
+ ].map(x=>[x.id,x]))}};
+
+/* ---------- Mémoire de l'appareil ---------- */
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch{}
+if(!S?.trips?.length)S={...structuredClone(self.DEPART?self.DEPART(START):START),me:'',cur:'japon',tab:'prog',rate:172.73,rateDay:'2026-12-23'};
+if(!S.v){                                       // passage à la version 2, sans toucher à ce qui a été saisi
+ const b=S.items.japon;if(b?.meta&&!b.meta.del)PLUS.forEach(x=>b[x.id]??=x);self.MAJ?.(S);S.v=2}
+if(S.v<3){const b=S.items.japon||{};if(b.j3?.type==='resto')b.j3.type='marche';if(b.j4?.type==='visite')b.j4.type='marche';S.v=3}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{toast('Cet appareil n’arrive pas à enregistrer. Copie tes données dans « Partager ».')}};
+const ui={day:'',q:'',type:'',city:'',draft:'',sub:'comp',a:'Tokyo',b:'Fukuoka',tri:'prix',re:'',place:''};
+const T=()=>S.trips.find(t=>t.id===S.cur)||S.trips[0];
+const all=k=>Object.values(S.items[T().id]||{}).filter(x=>!x.del&&(!k||x.t===k));
+const meta=()=>S.items[T().id]?.meta||{name:'Carnet partagé',cur:'EUR'};
+const people=()=>[...new Set([S.me,...all('pers').map(p=>p.name)].filter(Boolean))];
+const isObj=v=>v&&typeof v==='object'&&!Array.isArray(v);
+const merge=(a,b)=>{const o={...a};for(const k in b)o[k]=isObj(b[k])?merge(isObj(o[k])?o[k]:{},b[k]):b[k];return o};
+const PV=()=>(S.perso??={})[T().id]??={opt:[]};        // recherches gardées sur cet appareil
+function put(p,trip=T()){                        // p = {id, champs modifiés}
+  const box=S.items[trip.id]??={};box[p.id]=merge(box[p.id]||{},p);save();
+  if(trip.code)cloud.write(trip,p.id,p);
+  draw();
+}
+const add=o=>put({id:uid(),ts:Date.now(),by:S.me||'',...o});
+function drop(id){const trip=T();put({id,del:Date.now()});toast('Supprimé.','Annuler',()=>put({id,del:0},trip),()=>purge(trip))}
+function purge(trip){const b=S.items[trip.id]||{};for(const i of Object.values(b))if(i.del&&Date.now()-i.del>7000){delete b[i.id];if(i.photo?.id)jette(trip,i.photo.id);if(i.voc){idb(o=>o.delete(i.id)).catch(()=>{});if(trip.code&&cloud.db)cloud.vcol(trip).doc(i.id).delete().catch(()=>{})}if(trip.code)cloud.erase(trip,i.id)}save()}
+
+/* ---------- Partage (Firebase, facultatif) ---------- */
+const cloud={db:null,subs:{},state:'',
+ js:src=>new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>ko(Error('fichier '+src+' introuvable'));document.head.append(s)}),
+ async start(cfg){
+  if(this.db)return;
+  for(const f of['app','auth','firestore'])await this.js('firebase-'+f+'-compat.js');
+  firebase.initializeApp(cfg);const db=firebase.firestore();
+  await db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+  const a=firebase.auth();await new Promise(r=>{const u=a.onAuthStateChanged(()=>{u();r()})});
+  if(!a.currentUser)await a.signInAnonymously();
+  this.db=db;
+ },
+ col(t){return this.db.collection('voyages').doc(t.code).collection('items')},
+ write(t,id,p){if(!this.db)return this.fail();this.col(t).doc(id).set(JSON.parse(JSON.stringify(p)),{merge:true}).catch(e=>this.fail(e))},
+ vcol(t){return this.db.collection('voyages').doc(t.code).collection('vocaux')},
+ voc(t,id,data){if(!this.db)return this.fail();this.vcol(t).doc(id).set({data}).catch(()=>this.fail())},
+ async vocLire(t,id){return this.db?(await this.vcol(t).doc(id).get()).data()?.data:null},
+ erase(t,id){this.db&&this.col(t).doc(id).delete().catch(()=>{})},
+ fail(){this.state='err';toast('Pas encore envoyé aux autres. Vérifie ta connexion, puis rouvre l’appli.')},
+ listen(t){if(this.subs[t.id])return;this.subs[t.id]=this.col(t).onSnapshot(s=>{
+   if(s.empty&&s.metadata.fromCache)return;
+   S.items[t.id]=Object.fromEntries(s.docs.map(d=>[d.id,{...d.data(),id:d.id}]));this.state='ok';save();draw()},e=>{this.state='err';this.why=e.code;delete this.subs[t.id];draw()})},
+ async open(){if(TRIAL||!S.cfg||!S.trips.some(t=>t.code))return;
+  try{await this.start(S.cfg);S.trips.filter(t=>t.code).forEach(t=>this.listen(t))}catch(e){this.state='err';this.why=e.code||e.message;draw()}}
+};
+const pack=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+const unpack=s=>JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/')))));
+const invite=t=>location.href.split('#')[0]+'#i-'+pack({c:S.cfg,k:t.code});
+function readCfg(txt){const o={};for(const k of['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId']){const m=txt.match(new RegExp(k+'["\']?\\s*:\\s*["\']([^"\']+)'));if(m)o[k]=m[1]}return o.apiKey&&o.projectId&&o.appId?o:null}
+function join(){const m=location.hash.match(/^#i-(.+)/);if(!m)return;
+ try{const {c,k}=unpack(m[1]);if(!/^[a-z0-9]{24,}$/.test(k)||!c?.apiKey)throw 0;
+  history.replaceState(null,'',location.pathname);
+  if(S.cfg&&S.cfg.projectId!==c.projectId&&S.trips.some(t=>t.code))return toast('Ce lien vient d’un autre espace de partage que le tien. Ouvre-le dans un autre navigateur.');
+  S.cfg=c;if(!S.trips.some(t=>t.code===k)){S.trips.unshift({id:k,code:k});S.items[k]={}}S.cur=S.trips.find(t=>t.code===k).id;S.tab='prog';save();
+  if(!S.me)askName();
+ }catch{toast('Ce lien d’invitation est incomplet. Demande qu’on te le renvoie.')}}
+
+/* ---------- Fenêtres ---------- */
+const dlg=$('dlg');
+let undoT;
+function toast(m,b,f,after){clearTimeout(undoT);const el=$('toast');el.hidden=false;el.textContent=m;if(b){const x=document.createElement('button');x.textContent=b;x.onclick=()=>{el.hidden=true;clearTimeout(undoT);f()};el.append(x)}undoT=setTimeout(()=>{el.hidden=true;after?.()},b?8000:6000)}
+function show(html){dlg.innerHTML=html;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
+function form(title,fields,v,ok,del){
+ show(`<form id="f"><h2>${esc(title)}</h2>${fields.map(f=>{const [k,l,t='text',x]=f,id='f-'+k,val=v[k]??'';
+  if(t==='sel')return`<label for="${id}">${l}</label><select id="${id}">${Object.entries(x).map(([a,b])=>`<option value="${esc(a)}"${String(val)===a?' selected':''}>${esc(b)}</option>`)}</select>`;
+  if(t==='multi')return`<label>${l}</label>${Object.entries(x).map(([a,b])=>`<label class="ck"><input type="checkbox" id="${id}-${a}"${(val||[]).includes(a)?' checked':''}>${esc(b)}</label>`).join('')}`;
+  if(t==='area')return`<label for="${id}">${l}</label><textarea id="${id}">${esc(val)}</textarea>`;
+  if(t==='who')return`<label>${l}</label>${x.map((p,i)=>`<label class="ck"><input type="checkbox" id="${id}-${i}" value="${esc(p)}"${!val||val.includes(p)?' checked':''}>${esc(p)}</label>`).join('')}`;
+  return`<label for="${id}">${l}</label><input id="${id}" type="${t}"${t==='number'?' step="any" min="0" inputmode="decimal"':''}${x==='req'?' required':''} value="${esc(val)}">`}).join('')}
+  <p class="err" id="ferr"></p><div class="end">${del?'<button type="button" class="txt" id="fdel">Supprimer</button>':''}<button type="button" id="fno">Fermer</button><button class="go">Enregistrer</button></div></form>`);
+ $('fno').onclick=()=>dlg.close();if(del)$('fdel').onclick=()=>{dlg.close();del()};
+ $('f').onsubmit=e=>{e.preventDefault();const o={};for(const [k,,t,x] of fields)o[k]=t==='multi'?Object.keys(x).filter(a=>$('f-'+k+'-'+a).checked):t==='who'?x.filter((p,i)=>$('f-'+k+'-'+i).checked):t==='number'?($('f-'+k).value===''?null:+$('f-'+k).value):$('f-'+k).value.trim();
+  const m=ok(o);if(m)$('ferr').textContent=m;else if(m!==null)dlg.close()}}
+function askName(next){form('Ton prénom',[['me','Il s’affiche à côté de tes messages et dépenses','text','req']],{me:S.me},o=>{S.me=o.me.slice(0,30);save();if(!all('pers').some(p=>p.name===S.me))add({t:'pers',name:S.me});draw();if(next){next();return null}})}
+const named=f=>S.me?f():askName(f);
+
+/* ---------- Affichages ---------- */
+const CUR={EUR:'€ (euros)',JPY:'¥ (yens)'};
+const eur=(a,c,r=S.rate)=>c==='JPY'?a/r:+a;
+const money=(a,c)=>Number(a).toLocaleString('fr-FR',{style:'currency',currency:c||'EUR',currencyDisplay:'narrowSymbol',maximumFractionDigits:c==='JPY'||a%1===0?0:2});
+const price=x=>x.prix==null?'':x.prix===0?'Gratuit':money(x.prix,x.cur)+(x.cur==='JPY'?`<small>${money(Math.round(eur(x.prix,'JPY')*100)/100,'EUR')} environ</small>`:'');
+const pos=x=>{if(x.lat!=null&&x.lng!=null)return[+x.lat,+x.lng,x.appr?1:0];if(LIEUX[x.name])return LIEUX[x.name];const v=Object.keys(VILLES).find(v=>norm(x.city).includes(norm(v)));if(!v||x.type==='trajet')return null;let h=0;for(const c of x.id)h=(h*31+c.charCodeAt(0))%997;return[VILLES[v][0]+(h%31-15)/2500,VILLES[v][1]+(h%29-14)/2000,2]};
+const ville1=x=>(x.city||'').split(',')[0].trim();
+const maps=x=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(x.name+' '+(x.city||''));
+const avg=x=>{const n=Object.values(x.notes||{}).filter(Boolean);return n.length?(n.reduce((a,b)=>a+b)/n.length).toLocaleString('fr-FR',{maximumFractionDigits:1})+'/5':''};
+const votes=x=>Object.keys(x.votes||{}).filter(k=>x.votes[k]);
+const FL=()=>[['name','Nom','text','req'],['type','Type','sel',TYPES],['city','Ville ou quartier'],['etat','État','sel',ETATS],['date','Jour','date'],['heure','Heure','time'],['prix','Prix par personne (0 si gratuit)','number'],['cur','Monnaie','sel',CUR],['url','Lien (https://…)'],['note','Notes','area']];
+const editLieu=(x,preset)=>form(x?'Modifier':'Ajouter une adresse',FL(),x||{cur:meta().cur,etat:'idee',type:'visite',...preset},o=>{if(o.url&&!link(o.url))return'Le lien doit commencer par https://';if(x&&(o.name!==x.name||o.city!==x.city))o={...o,lat:null,lng:null};x?put({id:x.id,...o}):add({t:'lieu',...o})},x&&(()=>drop(x.id)));
+function lieu(x,mode){const v=votes(x),n=all('msg').filter(m=>m.ref===x.id).length;
+ return`<article class="it ph">${vignette(x)}<div class="t"><h3>${x.heure?esc(x.heure.replace(':',' h '))+' · ':''}${esc(x.name)}</h3><p>${esc([TYPES[x.type],x.city].filter(Boolean).join(', '))}${x.date&&mode!=='day'?' · '+fd(x.date,{weekday:'short',day:'numeric',month:'short'}):''} <span class="tag">${ETATS[x.etat]||''}</span></p><p>${esc(x.note)}</p></div><div class="val">${price(x)}${avg(x)?`<small>Note ${avg(x)}</small>`:''}</div>
+ <div class="act"><button data-a="vote" data-id="${esc(x.id)}" aria-pressed="${v.includes(S.me)&&!!S.me}">J’ai envie${v.length?' · '+v.length:''}</button><button data-a="avis" data-id="${esc(x.id)}">Avis${n?' · '+n:''}</button>${mode==='idea'?`<button data-a="place" data-id="${esc(x.id)}">Mettre ce jour</button>`:''}<button class="txt" data-a="partage" data-id="lieu:${esc(x.id)}">Envoyer</button><button class="txt" data-a="edit" data-id="${esc(x.id)}">Modifier</button><a href="${esc(maps(x))}" target="_blank" rel="noopener">Carte</a>${link(x.url)?`<a href="${esc(x.url)}" target="_blank" rel="noopener">Site</a>`:''}</div></article>`}
+const V={
+prog(){const m=meta(),d=[];if(m.start&&m.end)for(let a=at(m.start),i=0;iso(a)<=m.end&&i<120;a.setDate(a.getDate()+1),i++)d.push(iso(a));
+ const l=all('lieu'),auj=iso(new Date());l.forEach(x=>{if(x.date&&!d.includes(x.date))d.push(x.date)});d.sort();
+ if(!d.includes(ui.day))ui.day=d.includes(auj)?auj:d.find(x=>x>=auj)||d[0]||'';
+ const du=l.filter(x=>x.date===ui.day&&ui.day).sort((a,b)=>(a.heure||'99').localeCompare(b.heure||'99')),idees=l.filter(x=>!x.date&&x.etat!=='fait').sort((a,b)=>votes(b).length-votes(a).length);
+ return`<div class="bar"><h2>Programme</h2><div class="chips">${m.scene==='japon'?`<button data-a="quiz">${rep().length?'Idées pour Tokyo':'Questionnaire Tokyo'}</button>`:''}<button data-a="dates">${d.length?'Changer les dates':'Choisir les dates'}</button></div></div>
+ ${d.length?`<div class="days">${d.map(x=>`<button data-a="day" data-id="${x}" aria-pressed="${x===ui.day}"><small>${fd(x,{weekday:'short'})}</small><b>${at(x).getDate()}</b><small>${fd(x,{month:'short'})}${l.some(y=>y.date===x)?' •':''}</small></button>`).join('')}</div>
+ ${m.scene==='japon'&&ui.day>='2027-04-29'&&ui.day<='2027-05-05'?'<p class="note"><b>Golden Week.</b> Beaucoup de Japonais voyagent du 29 avril au 5 mai : réserve trains et hôtels tôt, et prévois des yens en espèces.</p>':''}
+ <div class="bar"><h3>${fd(ui.day)}</h3><div class="chips"><button data-a="partage" data-id="jour:${ui.day}">Envoyer</button><button class="go" data-a="newday">Ajouter ce jour</button></div></div><div class="list">${du.map(x=>lieu(x,'day')).join('')||'<p class="empty">Rien de prévu. Ajoute une adresse, ou choisis une idée ci-dessous.</p>'}</div>`:'<p class="empty">Donne des dates à ce carnet pour le remplir jour par jour. Tu peux aussi donner un jour à une adresse.</p>'}
+ ${idees.length?`<h2 style="margin:32px 0 12px">Idées à placer</h2><div class="list">${idees.map(x=>lieu(x,ui.day?'idea':'')).join('')}</div>`:''}`},
+lieux(){const l=all('lieu'),c=[...new Set([...l.map(ville1),...circ()].filter(Boolean))].sort(),carteOn=S.vue!=='liste';if(ui.city&&!c.includes(ui.city))c.push(ui.city);
+ return`<div class="bar"><h2>Adresses</h2><div class="chips"><button data-a="vue" data-id="carte" aria-pressed="${carteOn}">Carte</button><button data-a="vue" data-id="liste" aria-pressed="${!carteOn}">Liste</button><button class="go" data-a="new">Ajouter</button></div></div><div class="row2"><div><label for="city" style="margin-top:0">Ville</label><select id="city"><option value="">Toutes</option>${c.map(x=>`<option${x===ui.city?' selected':''}>${esc(x)}</option>`).join('')}<option value="+">Autre ville…</option></select></div><div><label for="q" style="margin-top:0">Dans mes adresses</label><input id="q" type="search" value="${esc(ui.q)}"></div></div>
+ <div class="rail" role="group" aria-label="Catégories">${[['','Tout'],...Object.entries(TYPES)].map(([k,n])=>`<button data-a="type" data-id="${k}" aria-pressed="${ui.type===k}">${k?ic(k):''}${n}</button>`).join('')}</div>
+ ${carteOn?`<div id="mapici"></div><div class="chips" style="margin:12px 0"><button class="go" data-a="explore">${CAT[ui.type]?.[2]?'Chercher ici : '+TYPES[ui.type].toLowerCase():'Chercher de nouveaux lieux'}</button><a href="${esc('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((ui.type?TYPES[ui.type]:'à voir')+' '+(ui.city||(meta().scene==='japon'?'Japon':'Paris'))))}" target="_blank" rel="noopener">Voir sur Google Maps</a>${TRIAL?'':'<button data-a="moi">Me situer</button>'}</div><p id="infos" role="status" style="color:var(--soft)">${ui.place?'Touche la carte à l’endroit voulu.':TRIAL?'Version d’essai : les rues, les photos et la recherche de nouveaux lieux s’activent quand l’appli est en ligne.':trouves.length?trouves.length+' lieux trouvés, en pointillé sur la carte.':''}</p>`:`<div class="list" id="res">${res()}</div>`}`},
+prix(){return`<div class="bar"><h2>Trajets et prix</h2></div><div class="chips" style="margin-bottom:20px"><button data-a="sub" data-id="comp" aria-pressed="${ui.sub==='comp'}">Comparer les transports</button><button data-a="sub" data-id="rel" aria-pressed="${ui.sub==='rel'}">Prix relevés</button></div>`+(ui.sub==='comp'?comp():V.releves())},
+releves(){const g={};all('prix').forEach(x=>(g[x.label]??=[]).push(x));
+ return`<div class="bar"><h3>Prix relevés</h3><button class="go" data-a="newprix">Noter un prix</button></div>
+ <p style="max-width:65ch;margin-bottom:16px">Ouvre une recherche, regarde le prix du jour, puis note-le ici. L’appli garde l’évolution et te montre le plus bas.</p>
+ <div class="chips" style="margin-bottom:20px"><button data-a="vol">Chercher un vol</button><button data-a="hotel">Chercher un hôtel</button><button data-a="rate">1 € = ${S.rate.toLocaleString('fr-FR')} ¥ (${fd(S.rateDay,{day:'numeric',month:'short'})})</button></div>
+ <div class="list">${Object.entries(g).map(([k,a])=>{a.sort((x,y)=>x.jour<y.jour?1:x.jour>y.jour?-1:y.ts-x.ts);const e=x=>eur(x.prix,x.cur),lo=a.reduce((m,x)=>e(x)<e(m)?x:m),df=a[1]?e(a[0])-e(a[1]):0;
+  return`<article class="it"><div><h3>${esc(k)}</h3><p>${a[1]?(Math.abs(df)<.5?'Stable depuis le relevé précédent':(df<0?'Baisse de ':'Hausse de ')+money(Math.round(Math.abs(df)),'EUR')+' depuis le relevé précédent'):'Premier relevé'}</p><p>Plus bas : ${money(lo.prix,lo.cur)} le ${fd(lo.jour,{day:'numeric',month:'long'})}${lo.src?', '+esc(lo.src):''}</p></div><div class="val">${price(a[0])}<small>${fd(a[0].jour,{day:'numeric',month:'short'})}</small></div><div class="act"><button data-a="reprix" data-id="${esc(a[0].id)}">Nouveau relevé</button><button class="txt" data-a="partage" data-id="prix:${esc(a[0].id)}">Envoyer</button>${a.map(x=>`<button class="txt" data-a="editprix" data-id="${esc(x.id)}">${fd(x.jour,{day:'numeric',month:'short'})} : ${money(x.prix,x.cur)}</button>`).join('')}</div></article>`}).join('')||'<p class="empty">Aucun prix noté. Commence par un vol, un hôtel ou une activité.</p>'}</div>`},
+frais(){const l=all('dep').sort((a,b)=>a.jour<b.jour?1:a.jour>b.jour?-1:b.ts-a.ts),b={},tot=l.reduce((s,x)=>s+eur(x.prix,x.cur,x.rate),0);
+ l.forEach(x=>{const e=eur(x.prix,x.cur,x.rate);b[x.paye]=(b[x.paye]||0)+e;x.pour.forEach(p=>b[p]=(b[p]||0)-e/x.pour.length)});
+ const plus=Object.entries(b).filter(x=>x[1]>.005).sort((x,y)=>y[1]-x[1]),moins=Object.entries(b).filter(x=>x[1]<-.005).sort((x,y)=>x[1]-y[1]),r=[];
+ for(let i=0,j=0;i<plus.length&&j<moins.length;){const a=Math.min(plus[i][1],-moins[j][1]);if(a>=.01)r.push([moins[j][0],plus[i][0],a]);plus[i][1]-=a;moins[j][1]+=a;if(plus[i][1]<.005)i++;if(moins[j][1]>-.005)j++}
+ return`<div class="bar"><h2>Dépenses</h2><button class="go" data-a="newdep">Ajouter une dépense</button></div><div class="two"><section><h3>Total : ${money(Math.round(tot*100)/100,'EUR')}</h3><div class="note" style="margin-top:12px">${r.length?r.map(x=>`<p><b>${esc(x[0])}</b> doit ${money(Math.round(x[2]*100)/100,'EUR')} à <b>${esc(x[1])}</b></p>`).join(''):l.length?'Les comptes sont à l’équilibre.':'Les remboursements se calculeront ici.'}</div></section>
+ <section><h3>Participants</h3><div class="chips" style="margin-top:12px">${people().map(p=>`<span class="tag">${esc(p)}</span>`).join('')}<button data-a="pers">Ajouter quelqu’un</button></div></section></div>
+ <div class="list" style="margin-top:20px">${l.map(x=>`<article class="it"><div><h3>${esc(x.label)}</h3><p>${esc(x.paye)} a payé le ${fd(x.jour,{day:'numeric',month:'long'})}, pour ${esc(x.pour.join(', '))}</p></div><div class="val">${price(x)}</div><div class="act"><button class="txt" data-a="editdep" data-id="${esc(x.id)}">Modifier</button></div></article>`).join('')||'<p class="empty">Aucune dépense pour l’instant.</p>'}</div>`},
+chat(){const l=all('msg').filter(m=>!m.ref).sort((a,b)=>a.ts-b.ts),q=ui.re&&S.items[T().id][ui.re];
+ return`<h2>Discussion</h2>${T().code?'':`<p class="note" style="margin-top:14px">Pour l’instant, tes messages restent sur cet appareil. Ils arriveront aux autres quand le partage sera activé.</p>`}<div id="msgs">${l.map(m=>bulle(m,1)).join('')||'<p class="empty">Aucun message. Écris le premier, ou envoie une adresse avec « Joindre ».</p>'}</div>
+ ${q?`<p class="note" style="margin:12px 0 0">Réponse à ${esc(q.by)} : ${esc(court(q))} <button class="txt" data-a="nore">Annuler</button></p>`:''}
+ <form class="send" id="send"><input id="txt" aria-label="Ton message" placeholder="Ton message" maxlength="1000" autocomplete="off"><button class="go">Envoyer</button></form><div class="chips" style="margin-top:10px"><button data-a="joindre">Joindre</button><button data-a="vocal">Message vocal</button></div>`}
+};
+const court=m=>m.txt?m.txt.slice(0,80):m.voc?'message vocal':m.lien?fiche(m.lien).n:'';
+const trajet=k=>PV().opt.find(o=>o.id===k)||S.items[T().id][k]||TRAJ[k];
+/* Une fiche = ce qu'on joint à un message : {k:type, id, d:copie des données} */
+function fiche(l){const b=S.items[T().id]||{},d=l.d||{};
+ if(l.k==='lieu'){const x=b[l.id];return!x||x.del?{n:'Adresse supprimée',s:''}:{n:x.name,s:[TYPES[x.type],x.city,x.date?fd(x.date,{weekday:'short',day:'numeric',month:'short'})+(x.heure?' à '+x.heure.replace(':',' h '):''):'pas encore placée'].filter(Boolean).join(', ')}}
+ if(l.k==='jour'){const n=all('lieu').filter(x=>x.date===l.id).sort((a,b)=>(a.heure||'99').localeCompare(b.heure||'99'));return{n:fd(l.id),s:n.map(x=>x.name).join(', ')||'Rien de prévu'}}
+ if(l.k==='opt')return{n:d.a+' → '+d.b,s:[d.mode,hm(+d.min||0),d.lo==null?'prix à vérifier':forkE(eur(d.lo,d.cur),eur(d.hi??d.lo,d.cur))].join(', ')};
+ if(l.k==='circ')return{n:'Circuit proposé',s:(d.villes||[]).join(' → ')};
+ if(l.k==='prix')return{n:String(d.label||''),s:money(+d.prix||0,d.cur==='JPY'?'JPY':'EUR')+', vu le '+fd(d.jour,{day:'numeric',month:'long'})};
+ return{n:'Contenu inconnu',s:'Mets l’appli à jour.'}}
+const ficheHtml=(l,a='',id='')=>{const f=fiche(l);return`<button type="button" class="fiche" data-a="${a}" data-id="${esc(id)}"><b>${esc(f.n)}</b><span>${esc(f.s)}</span></button>`};
+function lienDe(v){const i=v.indexOf(':'),k=v.slice(0,i),id=v.slice(i+1);
+ if(k==='opt'){const {a,b,mode,min,lo,hi,cur,note,url}=trajet(id);return{k,d:{a,b,mode,min,lo:lo??null,hi:hi??null,cur,note:note||'',url:url||''}}}
+ if(k==='circ')return{k,d:{villes:circ()}};if(k==='prix'){const {label,prix,cur,jour,src}=get(id);return{k,d:{label,prix,cur,jour,src:src||''}}}
+ return{k,id}}
+const EMO=['👍','❤️','😂','😮','😢','🙏'];
+function bulle(m,plein){const re=m.re&&S.items[T().id][m.re],n={};Object.values(m.rx||{}).forEach(e=>EMO.includes(e)&&(n[e]=(n[e]||0)+1));
+ return`<div class="mw${m.by===S.me?' me':''}"><div class="msg${m.by===S.me?' me':''}"><small>${esc(m.by)} · ${new Date(m.ts).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small>${re&&!re.del?`<blockquote>${esc(re.by)} : ${esc(court(re))}</blockquote>`:''}${m.lien?ficheHtml(m.lien,'ouvre',m.id):''}${m.voc?`<button type="button" class="voc" data-a="lire" data-id="${esc(m.id)}">${joue===m.id?'Arrêter':'Écouter'} · ${Math.max(1,Math.round(+m.voc.s||0))} s</button>`:''}${esc(m.txt)}</div>${plein?`<button class="rx" data-a="reagir" data-id="${esc(m.id)}" aria-label="Réagir au message de ${esc(m.by)}">${Object.entries(n).map(([e,c])=>`<b>${e}</b>${c>1?' '+c:''} `).join('')||'Réagir'}</button>`:''}</div>`}
+/* Vocaux : gardés sur l'appareil, et envoyés à part pour ne pas alourdir le carnet */
+let joue='';const son=new Audio();son.onended=()=>{joue='';draw()};
+const idb=f=>new Promise((ok,ko)=>{const q=indexedDB.open('escapade',1);q.onupgradeneeded=()=>q.result.createObjectStore('voc');q.onerror=()=>ko(q.error);q.onsuccess=()=>{const d=q.result,t=d.transaction('voc','readwrite'),r=f(t.objectStore('voc'));t.oncomplete=()=>{d.close();ok(r.result)};t.onerror=()=>{d.close();ko(t.error)}}});
+async function vocal(){if(!navigator.mediaDevices?.getUserMedia||!self.MediaRecorder)return toast('Cet appareil ne permet pas les vocaux ici.');
+ let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){return toast(e.name==='NotFoundError'?'Aucun micro trouvé.':'Le micro est bloqué. Autorise-le dans ton navigateur, puis réessaie.')}
+ const type=['audio/mp4;codecs=mp4a.40.2','audio/webm;codecs=opus','audio/mp4',''].find(t=>!t||MediaRecorder.isTypeSupported(t)),rec=new MediaRecorder(st,{...(type?{mimeType:type}:{}),audioBitsPerSecond:32000}),bouts=[],t0=Date.now();let garde=false,trip=T(),re=ui.re;
+ show('<h2>J’enregistre</h2><p class="rec" id="chrono">0 s</p><p>60 secondes au maximum.</p><div class="end"><button id="vno">Annuler</button><button class="go" id="vok">Envoyer</button></div>');
+ const tic=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);if($('chrono'))$('chrono').textContent=s+' s';if(s>=60){garde=true;fin()}},250);
+ const fin=()=>{clearInterval(tic);if(rec.state!=='inactive')rec.stop();st.getTracks().forEach(x=>x.stop());dlg.removeEventListener('close',fin);if(dlg.open)dlg.close()};
+ dlg.addEventListener('close',fin);$('vno').onclick=fin;$('vok').onclick=()=>{garde=true;fin()};
+ rec.ondataavailable=e=>e.data.size&&bouts.push(e.data);
+ rec.onstop=()=>{if(!garde||!bouts.length)return;const s=Math.min(60,(Date.now()-t0)/1000),fr=new FileReader();fr.onload=async()=>{const id=uid(),data=fr.result;
+  if(data.length>850000)return toast('Ce vocal est trop lourd. Fais-en un plus court.');
+  try{await idb(o=>o.put(data,id))}catch{return toast('Le vocal n’a pas pu être enregistré.')}
+  if(trip.code)cloud.voc(trip,id,data);ui.re='';put({id,t:'msg',by:S.me,ts:Date.now(),txt:'',voc:{s},...(re?{re}:{})},trip)};fr.readAsDataURL(new Blob(bouts,{type:(rec.mimeType||'audio/webm').split(';')[0]}))};
+ rec.start()}
+async function lire(id){if(joue===id){son.pause();joue='';return draw()}
+ try{let d=await idb(o=>o.get(id)).catch(()=>null);if(!d&&T().code){d=await cloud.vocLire(T(),id);if(d)idb(o=>o.put(d,id)).catch(()=>{})}
+  if(!/^data:audio\/(webm|mp4|ogg|aac|mpeg)[;,]/.test(d||''))return toast('Ce vocal n’est pas encore arrivé. Réessaie avec du réseau.');
+  son.src=URL.createObjectURL(new Blob([Uint8Array.from(atob(d.slice(d.indexOf(',')+1)),c=>c.charCodeAt(0))],{type:d.slice(5,d.search(/[;,]/))}));joue=id;draw();await son.play()}catch{joue='';draw();toast('Impossible de lire ce vocal sur cet appareil.')}}
+const norm=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const filtres=()=>all('lieu').filter(x=>(!ui.type||x.type===ui.type)&&(!ui.city||ville1(x)===ui.city)&&norm(x.name+x.city+x.note).includes(norm(ui.q))).sort((a,b)=>votes(b).length-votes(a).length||a.name.localeCompare(b.name));
+const res=()=>filtres().map(x=>lieu(x)).join('')||'<p class="empty">Aucune adresse ne correspond. Change les filtres ou ajoute-en une.</p>';
+/* Comparateur */
+const opts=(a,b)=>[...(meta().scene==='japon'?TRAJ:[]),...PV().opt,...all('opt')].filter(x=>x.a===a&&x.b===b||x.a===b&&x.b===a);
+const villes=()=>[...new Set([...(meta().scene==='japon'?TRAJ:[]),...PV().opt,...all('opt')].flatMap(x=>[x.a,x.b]))];
+const hm=n=>Math.floor(n/60)+' h'+(n%60?' '+pad(n%60):'');
+const fork=(lo,hi,c)=>lo==null?'à vérifier':money(lo,c)+(hi>lo?' à '+money(hi,c):'');
+const forkE=(lo,hi)=>Math.round(lo)+(Math.round(hi)>Math.round(lo)?' à '+Math.round(hi):'')+' €';
+const circ=()=>PV().circ||S.items[T().id]?.circ?.villes||(meta().scene==='japon'?['Tokyo','Fukuoka','Hiroshima','Kochi','Osaka','Tokyo']:[]);
+function total(f){const c=circ();let lo=0,hi=0,min=0,manque=0;const e=[];for(let i=1;i<c.length;i++){const o=f(opts(c[i-1],c[i]));if(!o){manque++;e.push(c[i-1]+' → '+c[i]+' : pas de données');continue}min+=o.min;if(o.lo==null)manque++;else{lo+=eur(o.lo,o.cur);hi+=eur(o.hi??o.lo,o.cur)}e.push(`${c[i-1]} → ${c[i]} : ${o.mode.toLowerCase()}, ${hm(o.min)}`)}return{lo,hi,min,manque,e}}
+const best=k=>l=>[...l].sort((x,y)=>k==='prix'?(x.lo==null?1e9:eur(x.lo,x.cur))-(y.lo==null?1e9:eur(y.lo,y.cur)):x.min-y.min)[0];
+function comp(){const v=villes(),c=circ();if(v.length){if(!v.includes(ui.a))ui.a=v[0];if(!v.includes(ui.b)||ui.b===ui.a)ui.b=v.find(x=>x!==ui.a)}
+ const l=opts(ui.a,ui.b).sort((x,y)=>ui.tri==='prix'?(x.lo==null?1e9:eur(x.lo,x.cur))-(y.lo==null?1e9:eur(y.lo,y.cur)):x.min-y.min),mt=Math.max(1,...l.map(x=>x.min)),mp=Math.max(1,...l.map(x=>x.lo==null?0:eur(x.hi??x.lo,x.cur)));
+ const sel=(id,cur)=>`<select id="${id}">${v.map(x=>`<option${x===cur?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
+ const bloc=(n,t)=>`<section><h3>${n}</h3><p class="val" style="text-align:left;font-size:24px;margin:6px 0">${forkE(t.lo,t.hi)}<small>par personne, ${hm(t.min)} de trajet${t.manque?', sans compter '+t.manque+' trajet(s) à vérifier':''}</small></p>${t.e.map(x=>`<p>${esc(x)}</p>`).join('')}</section>`;
+ return`${v.length?`<div class="row2"><div><label for="va">De</label>${sel('va',ui.a)}</div><div><label for="vb">Vers</label>${sel('vb',ui.b)}</div></div>
+ <div class="chips" style="margin:14px 0"><button data-a="tri" data-id="prix" aria-pressed="${ui.tri==='prix'}">Le moins cher</button><button data-a="tri" data-id="min" aria-pressed="${ui.tri==='min'}">Le plus rapide</button></div>
+ <div style="border-top:1.5px solid var(--line)">${l.map(x=>`<article class="opt"><div class="bar"><h3>${esc(x.mode)}${PV().opt.includes(x)?' <span class="tag">Pour moi</span>':''}</h3><div class="chips"><button class="txt" data-a="partage" data-id="opt:${esc(x.id||TRAJ.indexOf(x))}">Envoyer</button><button class="txt" data-a="addtraj" data-id="${esc(x.id||TRAJ.indexOf(x))}">Mettre au programme</button>${x.id?`<button class="txt" data-a="deltraj" data-id="${esc(x.id)}">Supprimer</button>`:''}</div></div>
+ <div class="ba"><span>Temps</span><i style="width:${x.min/mt*100}%"></i><span>${hm(x.min)}</span></div><div class="ba"><span>Prix</span>${x.lo==null?'<span></span>':`<i class="p" style="width:${Math.max(3,eur(x.hi??x.lo,x.cur)/mp*100)}%"></i>`}<span>${x.lo==null?'à vérifier':forkE(eur(x.lo,x.cur),eur(x.hi??x.lo,x.cur))}</span></div>
+ <p style="color:var(--soft)">${x.lo!=null&&x.cur==='JPY'?fork(x.lo,x.hi,'JPY')+'. ':''}${esc(x.note)} ${link(x.url)?`<a href="${esc(x.url)}" target="_blank" rel="noopener">Source</a>`:''}</p></article>`).join('')||'<p class="empty">Pas encore de données pour ce trajet. Ouvre Google Maps, puis ajoute ce que tu trouves.</p>'}</div>`:'<p class="empty">Ajoute un premier trajet pour comparer train, bus et avion.</p>'}
+ <div class="chips" style="margin:16px 0">${v.length?`<a href="${esc('https://www.google.com/maps/dir/?api=1&travelmode=transit&origin='+encodeURIComponent(ui.a)+'&destination='+encodeURIComponent(ui.b))}" target="_blank" rel="noopener">Horaires sur Google Maps</a>`:''}<button data-a="newtraj">Ajouter un trajet</button></div>
+ ${meta().scene==='japon'?'<p class="note">Prix relevés le 24 décembre 2026, par personne, aller simple. Ils peuvent monter pendant la Golden Week. Vérifie avant de réserver.</p>':''}
+ ${v.length?`<h2 style="margin:32px 0 8px">Mon circuit</h2><p style="margin-bottom:12px">Il n’est visible que par toi. Essaie des villes, puis propose-le au groupe.</p><div class="chips">${c.map((x,i)=>`<button data-a="moins" data-id="${i}" aria-label="Retirer ${esc(x)}">${esc(x)} ×</button>`).join('')}</div><div style="max-width:320px;margin:4px 0 20px"><label for="plus">Ajouter une ville à la fin</label><select id="plus"><option value="">Choisir…</option>${v.map(x=>`<option>${esc(x)}</option>`).join('')}</select></div>${c.length>1?'<p style="margin-bottom:18px"><button data-a="partage" data-id="circ:">Proposer au groupe</button></p>':''}${c.length>1?`<div class="two">${bloc('Le moins cher',total(best('prix')))}${bloc('Le plus rapide',total(best('min')))}</div>`:''}`:''}`}
+/* Questionnaire */
+const rep=()=>Object.entries(S.items[T().id]?.quiz?.rep||{});
+function idees(){const r=rep();return TK.map(x=>({...x,s:r.reduce((n,[,a])=>n+x.t.filter(t=>a.envies.includes(t)).length*2-x.no.filter(t=>a.eviter.includes(t)).length*3+(a.soir==='danser'&&x.t.includes('musique')?1:0)+(a.soir==='calme'&&x.type==='bar'?-3:0),0)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s)}
+/* ---------- Photos : Wikimedia Commons (libres) ou celles du téléphone ---------- */
+const vus={},demande={};
+const okImg=u=>/^https:\/\/upload\.wikimedia\.org\//.test(u||'')?u:'';
+const ph=x=>x.photo?.off?null:x.photo?.id||x.photo?.u?x.photo:S.photos?.[x.name];
+function vignette(x){const p=ph(x),src=p?.id?vus[p.id]||'':okImg(p?.u);
+ return`<button class="vig" style="background:${(CAT[x.type]||CAT.visite)[0]}" data-a="photo" data-id="${esc(x.id)}" aria-label="Photo de ${esc(x.name)}">${src?`<img src="${esc(src)}" alt="" loading="lazy">`:ic(x.type)}</button>`}
+const wiki=async(h,q)=>(await(await fetch('https://'+h+'/w/api.php?'+new URLSearchParams({action:'query',format:'json',formatversion:2,origin:'*',...q}))).json()).query?.pages||[];
+const texte=h=>new DOMParser().parseFromString(h||'','text/html').body.textContent.trim().slice(0,80);
+const versPhoto=p=>{const i=p.imageinfo?.[0];return i&&okImg(i.thumburl)?{u:i.thumburl,l:link(i.descriptionurl),c:[texte(i.extmetadata?.Artist?.value),texte(i.extmetadata?.LicenseShortName?.value)].filter(Boolean).join(', ')}:null};
+const INFO={prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:640};
+const cherchePhotos=async q=>(await wiki('commons.wikimedia.org',{...INFO,generator:'search',gsrnamespace:6,gsrlimit:9,gsrsearch:q+' filetype:bitmap'})).sort((a,b)=>a.index-b.index).map(versPhoto).filter(Boolean);
+async function remplit(){                       // photos manquantes de ce qui est affiché
+ for(const x of all('lieu')){const p=ph(x);
+  if(p?.id&&!vus[p.id]&&!demande[p.id]){demande[p.id]=1;fichier(p.id).then(d=>{if(/^data:image\/(jpeg|png|webp);base64,/.test(d||'')){vus[p.id]=d;draw()}else delete demande[p.id]}).catch(()=>{delete demande[p.id]})}
+  const w=LIEUX[x.name]?.[3];
+  if(!p&&!x.photo?.off&&w&&!TRIAL&&navigator.onLine&&!demande[w]){demande[w]=1;(async()=>{const f=(await wiki('en.wikipedia.org',{prop:'pageimages',piprop:'name',pilicense:'free',redirects:1,titles:w}))[0]?.pageimage;if(!f)return;const o=versPhoto((await wiki('commons.wikimedia.org',{...INFO,titles:'File:'+f}))[0]||{});if(o){(S.photos??={})[x.name]=o;save();if(!dlg.open)draw()}})().catch(()=>{})}}}
+async function fichier(id){let d=await idb(o=>o.get(id)).catch(()=>null);if(!d&&T().code&&cloud.db){d=await cloud.vocLire(T(),id);if(d)idb(o=>o.put(d,id)).catch(()=>{})}return d}
+function jette(trip,id){idb(o=>o.delete(id)).catch(()=>{});if(trip.code&&cloud.db)cloud.vcol(trip).doc(id).delete().catch(()=>{})}
+function metPhoto(id,p){const v=get(id).photo;if(v?.id)jette(T(),v.id);put({id,photo:{u:'',l:'',c:'',id:'',off:false,...p}})}
+async function maPhoto(id,f){try{const b=await createImageBitmap(f),k=Math.min(1,1100/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);let q=.8,d;do{d=c.toDataURL('image/jpeg',q);q-=.15}while(d.length>850000&&q>.2);
+  const n=uid();await idb(o=>o.put(d,n));vus[n]=d;if(T().code)cloud.voc(T(),n,d);metPhoto(id,{id:n});A.photo(id)}catch{toast('Cette photo n’a pas pu être ajoutée. Essaie avec une autre.')}}
+/* ---------- Carte : OpenStreetMap ---------- */
+let map,mapEl,couche,trouves=[],ligne,moiPt,geoOn=false;
+const infos=t=>{if($('infos'))$('infos').textContent=t};
+function pin(t,neuf){return L.divIcon({className:'',iconSize:[36,36],iconAnchor:[18,40],popupAnchor:[0,-36],html:`<div class="pin${neuf?' new':''}" style="width:36px;height:36px;background:${(CAT[t]||CAT.visite)[0]}">${ic(t)}</div>`})}
+function carte(){if(!self.L)return void($('mapici').innerHTML='<p class="empty">La carte n’a pas pu se charger. Recharge l’appli.</p>');
+ const neuf=!map;if(neuf){mapEl=document.createElement('div');mapEl.id='map'}$('mapici').append(mapEl);
+ if(neuf){map=L.map(mapEl,{zoomControl:false,maxZoom:19}).setView([35,134.5],6);L.control.zoom({position:'topright',zoomInTitle:'Zoomer',zoomOutTitle:'Dézoomer'}).addTo(map);map.attributionControl.setPrefix('');
+  if(self.JAPON)L.geoJSON(self.JAPON,{interactive:false,style:{color:'#8d93c4',weight:1,fillColor:'#fff6ee',fillOpacity:1},attribution:TRIAL?'Contour : Natural Earth':''}).addTo(map);
+  if(!TRIAL)L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>'}).addTo(map);
+  couche=L.layerGroup().addTo(map);map.on('click',e=>{if(!ui.place)return;const id=ui.place;ui.place='';put({id,lat:+e.latlng.lat.toFixed(6),lng:+e.latlng.lng.toFixed(6),appr:0});toast('Position enregistrée.')})}
+ if(map._animatingZoom)map._onZoomTransitionEnd();map.invalidateSize();const ouv=map._popup?.isOpen?.()&&map._popup._cle;pins(ouv);if(neuf||map._trip!==T().id){map._trip=T().id;trouves=[];cadre()}geo()}
+const bulleLieu=x=>{const p=pos(x);return`${vignette(x)}<h3>${esc(x.name)}</h3><p>${esc([TYPES[x.type],x.city].filter(Boolean).join(', '))}${x.date?' · '+fd(x.date,{weekday:'short',day:'numeric',month:'short'}):''}</p>${p[2]?'<p style="color:var(--soft)">Position approximative.</p>':''}<p><a href="${esc(p[2]===2?maps(x):'https://www.google.com/maps/dir/?api=1&destination='+p[0]+','+p[1])}" target="_blank" rel="noopener">Y aller</a></p><button class="txt" data-a="edit" data-id="${esc(x.id)}">Modifier</button><button class="txt" data-a="placer" data-id="${esc(x.id)}">Déplacer</button>`};
+function pins(ouvre){if(!couche)return;couche.clearLayers();ligne?.remove();
+ const c=circ().map(v=>VILLES[v]).filter(Boolean);if(meta().scene==='japon'){ligne=L.layerGroup([L.polyline(c,{color:'#d5331f',weight:3,dashArray:'2 8',interactive:false}),...[...new Set(circ())].filter(v=>VILLES[v]).map(v=>L.circleMarker(VILLES[v],{radius:5,color:'#fff',weight:2,fillColor:'#d5331f',fillOpacity:1,interactive:false}).bindTooltip(v,{permanent:true,direction:'bottom',className:'ville'}))]).addTo(map)}
+ for(const x of filtres()){const p=pos(x);if(!p)continue;const m=L.marker([p[0],p[1]],{icon:pin(x.type),title:x.name,alt:x.name}).bindPopup(()=>bulleLieu(x)).addTo(couche);m.getPopup()._cle=x.id;if(ouvre===x.id)m.openPopup()}
+ trouves.forEach((x,i)=>L.marker([x.lat,x.lng],{icon:pin(x.type,1),title:x.name,alt:x.name}).bindPopup(()=>`<h3>${esc(x.name)}</h3><p>${esc(TYPES[x.type])}${x.note?'. '+esc(x.note):''}</p><p><a href="${esc(maps(x))}" target="_blank" rel="noopener">Photos et avis sur Google Maps</a></p><button class="go" data-a="garde" data-id="${i}">Ajouter à mes adresses</button>`).addTo(couche))}
+function cadre(){const p=filtres().map(pos).filter(Boolean).filter(p=>meta().scene!=='japon'||p[1]>100);if(ui.city&&VILLES[ui.city])return map.setView(VILLES[ui.city],13,{animate:false});if(p.length)map.fitBounds(p.map(a=>[a[0],a[1]]),{padding:[40,40],maxZoom:14,animate:false});else map.setView(meta().scene==='japon'?[35,134.5]:VILLES.Paris,meta().scene==='japon'?6:12,{animate:false})}
+function va(v){if(map&&S.vue!=='liste'&&S.tab==='lieux')cadre()}
+const attend=ms=>new Promise(r=>setTimeout(r,ms));
+const nomi=async q=>(await(await fetch('https://nominatim.openstreetmap.org/search?'+new URLSearchParams({format:'jsonv2',limit:1,'accept-language':'fr',...q}))).json())[0];
+async function geo(){                            // place les nouvelles adresses, une par seconde
+ if(TRIAL||geoOn||!navigator.onLine)return;geoOn=true;const trip=T();
+ for(const x of all('lieu').filter(x=>(pos(x)?.[2]===2||!pos(x)&&x.city)&&x.type!=='trajet'&&!demande['g'+x.id+x.name+x.city]).slice(0,10)){demande['g'+x.id+x.name+x.city]=1;const p=pos(x);
+  try{const o=await nomi({q:x.name+(p?'':' '+x.city),...(p?{viewbox:[p[1]-.3,p[0]+.25,p[1]+.3,p[0]-.25].join(),bounded:1}:{})});if(o)put({id:x.id,lat:+(+o.lat).toFixed(6),lng:+(+o.lon).toFixed(6),appr:1},trip)}catch{}await attend(1100)}
+ geoOn=false}
+async function explore(){const t=ui.type;if(!CAT[t]?.[2])return infos('Choisis d’abord une catégorie : resto, bar, marché, logement…');
+ if(TRIAL)return infos('Cette recherche marche dans la version en ligne. En attendant, utilise « Voir sur Google Maps ».');
+ if(map.getZoom()<13)return infos('Choisis une ville ou zoome un peu plus, puis relance la recherche.');
+ infos('Recherche en cours…');const b=map.getBounds(),z=[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()].map(n=>n.toFixed(5)).join();
+ try{const r=await fetch('https://overpass.private.coffee/api/interpreter',{method:'POST',body:new URLSearchParams({data:`[out:json][timeout:20];nwr${CAT[t][2]}["name"](${z});out center 60;`}),signal:AbortSignal.timeout(25000)});if(!r.ok)throw 0;
+  const deja=all('lieu').map(x=>norm(x.name));trouves=(await r.json()).elements.map(e=>{const g=e.tags||{},n=g['name:fr']||g['name:en']||g.name;return{type:t,name:n,lat:e.lat??e.center?.lat,lng:e.lon??e.center?.lon,url:link(g.website),city:ui.city||Object.keys(VILLES).find(v=>Math.hypot(VILLES[v][0]-(e.lat??e.center?.lat),VILLES[v][1]-(e.lon??e.center?.lon))<.35)||'',note:[g.name!==n?g.name:'',g.cuisine?'Cuisine : '+g.cuisine.replace(/[;_]/g,' '):'',g.opening_hours?'Horaires : '+g.opening_hours:''].filter(Boolean).join('. ')}}).filter(x=>x.name&&Number.isFinite(x.lat)&&!deja.includes(norm(x.name)));
+  pins();infos(trouves.length?trouves.length+' lieux trouvés, en pointillé sur la carte. Touche une icône pour en savoir plus.':'Rien trouvé ici. Déplace la carte ou change de catégorie.')}catch{infos('La recherche ne répond pas. Réessaie dans un instant, ou utilise « Voir sur Google Maps ».')}}
+const NAV=[['prog','Programme','M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'],['lieux','Adresses','M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4'],['prix','Trajets','M6 4h12v12H6zM6 11h12M9 20l-2-4M15 20l2-4M9 13.5h.01M15 13.5h.01'],['frais','Dépenses','M3 6h18v13H3zM3 10h18M7 15h4'],['chat','Discussion','M4 5h16v11H10l-5 4v-4H4z']];
+const SC={japon:`<svg viewBox="0 0 1000 330" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><defs><linearGradient id="s" x2="0" y2="1"><stop stop-color="#ff9d8a"/><stop offset="1" stop-color="#ffe0d2"/></linearGradient></defs><path fill="url(#s)" d="M0 0h1000v330H0z"/><circle cx="800" cy="112" r="72" fill="#e9432f"/><path fill="#fff" opacity=".55" d="M0 96q60-26 120 0t130 0q50-20 90 0v12H0zM560 70q40-18 80 0t70 0v8H560z"/><path fill="#5566b4" d="M330 260Q520 190 610 96q24-16 50 0 90 100 290 164z"/><path fill="#fff" d="M571 136q22-22 39-40 24-16 50 0 18 20 40 40l-24 14-18-14-22 20-22-20-20 16z"/><path fill="#3d4c9c" d="M650 92q100 110 300 168H690q10-90-40-168z" opacity=".55"/><path fill="#2f3d8a" d="M0 236q160-50 330-6t340 6 330-14v110H0z"/><path fill="#1f2a6b" d="M0 292h1000v40H0z"/><path fill="#fff" d="M420 246h400q74 2 112 34 6 10-10 10H420z"/><path fill="#e9432f" d="M420 276h508v6H420z"/><path fill="#1f2a6b" d="M846 254q34 4 54 18h-50zM440 256h22v12h-22zM480 256h22v12h-22zM520 256h22v12h-22zM560 256h22v12h-22zM600 256h22v12h-22zM640 256h22v12h-22zM680 256h22v12h-22zM720 256h22v12h-22zM760 256h22v12h-22z"/></svg>`,
+paris:`<svg viewBox="0 0 1000 330" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><defs><linearGradient id="s" x2="0" y2="1"><stop stop-color="#3a3f93"/><stop offset="1" stop-color="#ff9d8a"/></linearGradient></defs><path fill="url(#s)" d="M0 0h1000v330H0z"/><circle cx="640" cy="84" r="34" fill="#ffe9c9"/><path fill="#2f3580" d="M820 20h6l8 90q8 80 50 150h-28q-32-46-34-46t-34 46h-28q42-70 50-150z"/><path fill="#ff9d8a" d="M802 150h42v8h-42zM812 104h22v6h-22z"/><path fill="#262e78" d="M400 210l20-40h120l20 40v130H400zM560 224l16-34h110l16 34v110H560zM880 214l18-38h120v160H880z"/><path fill="#1f2a6b" d="M0 262h1000v70H0z"/><path fill="#ffd98a" d="M424 222h16v26h-16zM460 222h16v26h-16zM496 222h16v26h-16zM584 236h16v22h-16zM648 236h16v22h-16zM904 226h16v26h-16zM944 226h16v26h-16z"/><path fill="#e9432f" d="M400 264h160l12 22H388zM700 264h180l12 22H688z"/><path fill="#fff" d="M432 264h32l2 22h-38zM496 264h32l8 22h-38zM736 264h36l0 22h-42zM808 264h36l8 22h-42z"/></svg>`};
+let sceneNow;
+const nonLus=()=>all('msg').filter(m=>!m.ref&&m.by!==S.me&&m.ts>((S.vu??={})[T().id]||0)).length;
+function draw(){
+ if(S.tab==='chat'&&!document.hidden){const l=Math.max(0,...all('msg').map(m=>m.ts));if(l>((S.vu??={})[T().id]||0)){S.vu[T().id]=l;save()}}
+ const nl=nonLus();
+ const m=meta(),t=T(),auj=iso(new Date()),n=m.start?Math.round((at(m.start)-at(auj))/864e5):0;
+ $('trip').innerHTML=S.trips.map(x=>`<option value="${esc(x.id)}"${x.id===t.id?' selected':''}>${esc(S.items[x.id]?.meta?.name||'Carnet partagé')}</option>`).join('')+'<option value="+">Nouveau carnet…</option>';
+ $('name').textContent=m.name;
+ $('sub').textContent=[m.start&&m.end?fd(m.start,{day:'numeric',month:'long'})+' au '+fd(m.end,{day:'numeric',month:'long',year:'numeric'}):'',n>0?'dans '+n+' jour'+(n>1?'s':''):'',t.code?(cloud.state==='ok'?'partagé':cloud.state==='err'?'partage hors ligne':'connexion…'):''].filter(Boolean).join(' · ')||all('lieu').length+' adresses';
+ const sc=m.scene==='japon'?'japon':'paris';if(sc!==sceneNow)$('scene').innerHTML=SC[sceneNow=sc];
+ $('nav').innerHTML=NAV.map(([k,l,p])=>`<button data-a="tab" data-id="${k}"${S.tab===k?' aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${l}${k==='chat'&&nl?`<span class="pt" aria-label="${nl} non lus">${nl}</span>`:''}</button>`).join('');
+ const f=document.activeElement?.id,ps=document.activeElement?.selectionStart,sx=document.querySelector('.days')?.scrollLeft,rx=document.querySelector('.rail')?.scrollLeft;document.body.dataset.tab=S.tab;
+ $('main').innerHTML=(V[S.tab]||V.prog)();
+ if(sx!=null&&document.querySelector('.days'))document.querySelector('.days').scrollLeft=sx;
+ if($('txt')){$('txt').value=ui.draft}
+ if(rx&&document.querySelector('.rail'))document.querySelector('.rail').scrollLeft=rx;
+ remplit();if($('mapici'))carte();
+ if(['q','txt'].includes(f)&&$(f)){$(f).focus();try{$(f).setSelectionRange(ps,ps)}catch{}}
+}
+/* ---------- Actions ---------- */
+const get=id=>S.items[T().id][id];
+const depF=()=>{const p=Object.fromEntries(people().map(x=>[x,x]));return[['label','Quoi ?','text','req'],['prix','Montant','number','req'],['cur','Monnaie','sel',CUR],['jour','Jour','date','req'],['paye','Payé par','sel',p],['pour','Pour qui ?','who',people()]]};
+const okDep=o=>!(o.prix>0)?'Indique un montant.':!o.pour.length?'Coche au moins une personne.':'';
+const prixF=[['label','Quoi ? (garde le même nom à chaque relevé)','text','req'],['prix','Prix vu','number','req'],['cur','Monnaie','sel',CUR],['jour','Vu le','date','req'],['src','Vu où ?']];
+const today=()=>iso(new Date());
+const quizF=[['envies','Qu’est-ce qui te fait envie ?','multi',ENV],['eviter','Que veux-tu éviter ?','multi',EVI],['rythme','Quel rythme ?','sel',{2:'Tranquille, 2 choses par jour',3:'Équilibré, 3 choses par jour',4:'Bien rempli, 4 choses par jour'}],['soir','Le soir, plutôt…','sel',{izakaya:'Petits bars et restos',danser:'Musique et danse',calme:'Calme'}],['jours','Combien de jours à Tokyo en tout ?','number'],['revoir','Un souvenir de ton premier voyage à revivre ?','area'],['absolu','Une chose à faire absolument ?','area']];
+function quizForm(){named(()=>{const x=S.items[T().id].quiz?.rep?.[S.me];form('Tes goûts pour Tokyo',quizF,x||{envies:[],eviter:[],rythme:3,soir:'izakaya',jours:5,...self.GOUTS},o=>{if(!o.envies.length)return'Coche au moins une envie.';put({id:'quiz',t:'quiz',rep:{[S.me]:o}});quizRes();return null});
+ if(!x&&self.GOUTS)$('f').querySelector('h2').insertAdjacentHTML('afterend','<p style="margin-top:8px">J’ai pré-rempli avec ce que disent tes anciens échanges. Corrige ce qui est faux.</p>')})}
+function quizRes(){const r=rep(),l=idees(),deja=all('lieu').map(x=>x.name),j=Math.max(1,...r.map(x=>+x[1].jours||0)),n=Math.min(l.length,j*Math.max(...r.map(x=>+x[1].rythme||3)));
+ show(`<h2>Idées pour Tokyo</h2><p style="margin:10px 0">D’après les réponses de ${esc(r.map(x=>x[0]).join(', '))}. Les premières vous ressemblent le plus.</p>${r.filter(x=>x[1].absolu||x[1].revoir).map(([p,a])=>`<p class="note" style="margin:8px 0"><b>${esc(p)}</b>${a.absolu?' veut absolument : '+esc(a.absolu)+'.':''}${a.revoir?' Souvenir à revivre : '+esc(a.revoir)+'.':''}</p>`).join('')}<div class="list">${l.slice(0,n).map(x=>`<article class="it"><div><h3>${esc(x.name)}</h3><p>${esc(x.city)}. ${esc(x.note)}</p></div><div>${deja.includes(x.name)?'<span class="tag">Ajouté</span>':`<button data-a="addtk" data-id="${x.k}">Ajouter</button>`}</div></article>`).join('')||'<p class="empty">Aucune idée ne correspond. Coche d’autres envies.</p>'}</div><div class="end"><button data-a="quizedit">${r.some(x=>x[0]===S.me)?'Changer mes réponses':'Répondre aussi'}</button><button class="go" id="fno">Fermer</button></div>`);$('fno').onclick=()=>dlg.close()}
+const cv={EUR:'€ (euros)',JPY:'¥ (yens)'};
+const envoie=o=>{add({t:'msg',txt:'',...(ui.re?{re:ui.re}:{}),...o});ui.re=''};
+const A={
+ vue(k){S.vue=k;save();draw()},explore,
+ ville(){form('Autre ville',[['v','Quelle ville ?','text','req']],{},o=>{const k=Object.keys(VILLES).find(x=>norm(x)===norm(o.v));if(k){ui.city=k;draw();va(k);return}if(TRIAL)return'Les autres villes se cherchent dans la version en ligne.';nomi({q:o.v}).then(r=>{if(!r)return toast('Ville introuvable. Vérifie l’orthographe.');VILLES[o.v]=[+r.lat,+r.lon];ui.city=o.v;draw();va(o.v)}).catch(()=>toast('La recherche ne répond pas. Réessaie.'))})},
+ moi(){infos('Je cherche ta position…');map.once('locationfound',e=>{moiPt?.remove();moiPt=L.circleMarker(e.latlng,{radius:9,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).addTo(map);infos('Le point bleu, c’est toi.')});map.once('locationerror',()=>infos('Position introuvable. Autorise la localisation dans ton navigateur.'));map.locate({setView:true,maxZoom:16,enableHighAccuracy:true})},
+ placer(id){ui.place=id;map.closePopup();infos('Touche la carte à l’endroit voulu.')},
+ garde(i){const {type,name,lat,lng,url,city,note}=trouves[i];trouves.splice(i,1);map.closePopup();add({t:'lieu',type,name,lat,lng,appr:0,url,city,note,etat:'idee',cur:meta().cur});toast('Ajouté à tes adresses.')},
+ photo(id){const x=get(id),p=ph(x),src=p?.id?vus[p.id]:okImg(p?.u);show(`<h2>${esc(x.name)}</h2>${src?`<img class="grande" src="${esc(src)}" alt="Photo de ${esc(x.name)}">`:'<p style="margin:12px 0">Pas encore de photo.</p>'}${p?.u?`<p>Photo : ${esc(p.c||'Wikimedia Commons')} ${link(p.l)?`<a href="${esc(p.l)}" target="_blank" rel="noopener">Source</a>`:''}</p>`:''}<label for="maphoto">Mettre ma photo</label><input type="file" id="maphoto" accept="image/*" data-id="${esc(id)}"><div id="choix"></div><div class="end">${src?'<button class="txt" id="phno">Retirer</button>':''}${TRIAL?'':'<button id="phch">Chercher une photo</button>'}<button id="fno">Fermer</button></div>`);
+  $('fno').onclick=()=>dlg.close();if($('phno'))$('phno').onclick=()=>{metPhoto(id,{off:true});dlg.close()};
+  if($('phch'))$('phch').onclick=async()=>{const c=$('choix');c.textContent='Recherche…';try{const l=await cherchePhotos(x.name+' '+ville1(x));c.innerHTML=l.length?`<div class="choix">${l.map((q,i)=>`<button data-i="${i}" aria-label="Choisir la photo ${i+1}"><img src="${esc(q.u)}" alt=""></button>`).join('')}</div>`:'<p>Aucune photo libre trouvée. Mets la tienne, ou regarde sur Google Maps.</p>';c.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{metPhoto(id,l[b.dataset.i]);A.photo(id)})}catch{c.textContent='La recherche ne répond pas. Réessaie dans un instant.'}}},
+ vocal(){named(()=>{if(dlg.open)dlg.close();vocal()})},lire,nore(){ui.re='';draw()},
+ partage(v){named(()=>{const l=lienDe(v);show(`<h2>Envoyer dans la discussion</h2>${ficheHtml(l)}<label for="mot">Ajouter un mot (facultatif)</label><input id="mot" maxlength="1000"><div class="end"><button id="fno">Annuler</button><button class="go" id="pok">Envoyer</button></div>`);$('fno').onclick=()=>dlg.close();$('pok').onclick=()=>{const t=$('mot').value.trim();dlg.close();envoie({lien:l,txt:t});toast('Envoyé.','Voir',()=>A.tab('chat'))}})},
+ joindre(){const j=[...new Set(all('lieu').map(x=>x.date).filter(Boolean))].sort(),bloc=(n,l)=>l.length?`<h3 style="margin:18px 0 4px">${n}</h3>${l.map(v=>ficheHtml(lienDe(v),'partage',v)).join('')}`:'';
+  show(`<h2>Joindre</h2>${bloc('Mes trajets et circuit',[...(circ().length>1?['circ:']:[]),...PV().opt.map(x=>'opt:'+x.id)])}${bloc('Journées',j.map(x=>'jour:'+x))}${bloc('Adresses',all('lieu').map(x=>'lieu:'+x.id))}<div class="end"><button id="fno">Fermer</button></div>`);$('fno').onclick=()=>dlg.close()},
+ ouvre(id){const l=get(id).lien,d=l.d||{};
+  if(l.k==='jour'){ui.day=l.id;return A.tab('prog')}
+  if(l.k==='lieu'){const x=get(l.id);if(!x||x.del)return;if(x.date){ui.day=x.date;return A.tab('prog')}ui.q=x.name;ui.type=ui.city='';S.vue='liste';return A.tab('lieux')}
+  if(l.k==='prix'){ui.sub='rel';return A.tab('prix')}
+  const f=fiche(l);show(`<h2>${esc(f.n)}</h2><p style="margin:12px 0">${esc(f.s)}. ${esc(d.note)}</p>${link(d.url)?`<p><a href="${esc(d.url)}" target="_blank" rel="noopener">Source</a></p>`:''}<div class="end"><button id="fno">Fermer</button><button class="go" id="prend">${l.k==='circ'?'L’essayer dans mon circuit':'Mettre au programme'}</button></div>`);$('fno').onclick=()=>dlg.close();
+  $('prend').onclick=()=>{if(l.k==='circ'){PV().circ=(d.villes||[]).map(String);dlg.close();ui.sub='comp';return A.tab('prix')}editLieu(null,{name:d.a+' → '+d.b,type:'trajet',etat:'verifier',prix:d.lo,cur:d.cur,note:d.mode+', '+hm(+d.min||0)+'. '+(d.note||''),url:link(d.url)})}},
+ reagir(id){named(()=>{const m=get(id);if(!m)return;const moi=m.rx?.[S.me];show(`<h2>Message de ${esc(m.by)}</h2><p style="margin-top:8px">${esc(court(m))}</p><div class="emo">${EMO.map(e=>`<button data-e="${e}" aria-pressed="${moi===e}">${e}</button>`).join('')}</div>${Object.entries(m.rx||{}).filter(x=>EMO.includes(x[1])).map(([p,e])=>`<p>${e} ${esc(p)}</p>`).join('')}<div class="end">${m.by===S.me?'<button class="txt" id="rdel">Supprimer</button>':''}<button id="rrep">Répondre</button><button id="fno">Fermer</button></div>`);
+  dlg.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{put({id,rx:{[S.me]:moi===b.dataset.e?'':b.dataset.e}});dlg.close()});$('fno').onclick=()=>dlg.close();if($('rdel'))$('rdel').onclick=()=>{dlg.close();drop(id)};$('rrep').onclick=()=>{ui.re=id;dlg.close();draw();$('txt').focus()}})},
+ quiz(){rep().length?quizRes():quizForm()},quizedit(){quizForm()},
+ addtk(k){const x=TK.find(y=>y.k===k),p=dlg.scrollTop;add({t:'lieu',name:x.name,type:x.type,city:'Tokyo, '+x.city,note:x.note,url:x.url,etat:'idee',cur:'JPY'});quizRes();dlg.scrollTop=p},
+ sub(k){ui.sub=k;draw()},tri(k){ui.tri=k;draw()},
+ moins(i){PV().circ=circ().filter((x,n)=>n!==+i);save();draw()},
+ addtraj(k){const x=trajet(k);editLieu(null,{name:ui.a+' → '+ui.b,type:'trajet',city:'',etat:'verifier',prix:x.lo,cur:x.cur,note:x.mode+', '+hm(x.min)+'. '+(x.note||''),url:x.url})},
+ deltraj(id){const p=PV(),x=p.opt.find(o=>o.id===id);if(!x)return drop(id);p.opt=p.opt.filter(o=>o!==x);save();draw();toast('Supprimé.','Annuler',()=>{p.opt.push(x);save();draw()})},
+ newtraj(){form('Ajouter un trajet',[['a','De','text','req'],['b','Vers','text','req'],['mode','Moyen de transport','text','req'],['min','Durée en minutes','number','req'],['lo','Prix par personne','number'],['cur','Monnaie','sel',cv],['note','Notes'],['qui','Qui la voit ?','sel',{moi:'Moi seulement',tous:'Tout le groupe'}]],{a:villes().length?ui.a:'',b:villes().length?ui.b:'',cur:meta().cur},o=>{if(o.a===o.b)return'Choisis deux villes différentes.';if(!(o.min>0))return'Indique la durée.';ui.a=o.a;ui.b=o.b;const {qui,...x}=o;if(qui==='tous')add({t:'opt',...x,hi:o.lo});else{PV().opt.push({id:uid(),t:'opt',...x,hi:o.lo});save();draw()}})},
+ tab(k){S.tab=k;save();draw();scrollTo(0,0);if(k==='chat')$('send')?.scrollIntoView({block:'end'})},
+ day(d){ui.day=d;draw()},type(k){ui.type=k;trouves=[];draw()},
+ new(){editLieu(null)},newday(){editLieu(null,{date:ui.day})},edit(id){editLieu(get(id))},
+ place(id){put({id,date:ui.day});toast('Placé le '+fd(ui.day)+'.','Annuler',()=>put({id,date:''}))},
+ vote(id){named(()=>{put({id,votes:{[S.me]:!get(id).votes?.[S.me]}});if(dlg.open)dlg.close()})},
+ avis(id){named(()=>{const x=get(id),l=all('msg').filter(m=>m.ref===id).sort((a,b)=>a.ts-b.ts);
+  form(x.name,[['note','Ta note','sel',{'':'Pas encore testé',5:'5, excellent',4:'4, très bien',3:'3, correct',2:'2, bof',1:'1, à éviter'}],['reel','Prix réel par personne','number'],['txt','Ton commentaire','area']],{note:x.notes?.[S.me]||'',reel:null},o=>{put({id,notes:{[S.me]:+o.note||0},...(o.reel!=null?{prix:o.reel}:{}),...(o.note?{etat:'fait'}:{})});if(o.txt)add({t:'msg',ref:id,txt:o.txt.slice(0,1000)})});
+  if(l.length)$('f').querySelector('h2').insertAdjacentHTML('afterend',l.map(bulle).join(''))})},
+ dates(){const m=meta();form('Ce carnet',[['name','Nom','text','req'],['start','Premier jour','date'],['end','Dernier jour','date'],['cur','Monnaie sur place','sel',CUR]],m,o=>{if(o.start&&o.end&&o.end<o.start)return'Le dernier jour est avant le premier.';put({id:'meta',t:'meta',...o})})},
+ newprix(){form('Noter un prix',prixF,{cur:'EUR',jour:today()},o=>{add({t:'prix',...o})})},
+ reprix(id){const x=get(id);form('Nouveau relevé',prixF,{label:x.label,cur:x.cur,src:x.src,jour:today()},o=>{add({t:'prix',...o})})},
+ editprix(id){form('Modifier ce relevé',prixF,get(id),o=>{put({id,...o})},()=>drop(id))},
+ vol(){const m=meta();form('Chercher un vol',[['de','Départ','text','req'],['a','Arrivée','text','req'],['d','Aller','date','req'],['r','Retour','date']],{de:'Paris',d:m.start,r:m.end},o=>{liens([['Google Flights','https://www.google.com/travel/flights?hl=fr&curr=EUR&q='+encodeURIComponent(`vols de ${o.de} à ${o.a} le ${o.d}`+(o.r?` retour le ${o.r}`:''))]]);return null})},
+ hotel(){const m=meta();form('Chercher un hôtel',[['a','Ville','text','req'],['d','Arrivée','date','req'],['r','Départ','date','req']],{d:m.start,r:m.end},o=>{liens([['Booking',`https://www.booking.com/searchresults.fr.html?ss=${encodeURIComponent(o.a)}&checkin=${o.d}&checkout=${o.r}&group_adults=2`],['Google Hotels','https://www.google.com/travel/search?hl=fr&q='+encodeURIComponent(`hôtels à ${o.a} du ${o.d} au ${o.r}`)]]);return null})},
+ rate(){form('Taux de change',[['rate','1 € vaut combien de yens ?','number','req']],{rate:S.rate},o=>{if(!(o.rate>0))return'Le taux doit être supérieur à zéro.';S.rate=o.rate;S.rateDay=today();save();draw()})},
+ newdep(){named(()=>form('Ajouter une dépense',depF(),{cur:meta().cur,jour:today(),paye:S.me},o=>okDep(o)||void add({t:'dep',rate:S.rate,...o})))},
+ editdep(id){form('Modifier la dépense',depF(),get(id),o=>okDep(o)||void put({id,...o}),()=>drop(id))},
+ pers(){form('Ajouter quelqu’un',[['name','Prénom','text','req']],{},o=>{if(people().includes(o.name))return'Ce prénom est déjà dans la liste.';add({t:'pers',name:o.name.slice(0,30)})})}
+};
+function liens(l){show(`<h2>Ta recherche est prête</h2><p style="margin:12px 0">Vérifie les dates sur le site, puis reviens noter le prix.</p>${l.map(x=>`<p style="margin:14px 0"><a href="${esc(x[1])}" target="_blank" rel="noopener">Ouvrir ${x[0]}</a></p>`).join('')}<div class="end"><button id="fno">Fermer</button><button class="go" id="np">Noter un prix</button></div>`);$('fno').onclick=()=>dlg.close();$('np').onclick=()=>A.newprix()}
+async function copy(t,btn){try{await navigator.clipboard.writeText(t);btn.textContent='Copié'}catch{btn.textContent='Sélectionne le texte et copie-le'}}
+function regler(){const t=T();
+ show(`<h2>Partager « ${esc(meta().name)} »</h2>
+ ${TRIAL?'<p>Cette version d’essai ne partage pas encore : elle sert à te faire la main. Suis le guide pour mettre l’appli en ligne et inviter les autres.</p>'
+ :t.code?`<p>Envoie ce lien à tes proches. Toute personne qui l’a peut lire et modifier ce carnet : ne le publie pas.</p><textarea id="lien" readonly>${esc(invite(t))}</textarea><div class="end"><button class="go" id="cl">Copier le lien</button></div>${cloud.state==='err'?`<p class="err">Le partage ne répond pas (${esc(cloud.why)}).</p>`:''}`
+ :`${S.cfg?'<p>Crée le lien pour ce carnet.</p>':'<label for="cfg">Colle ici le bloc « firebaseConfig » de ton projet Firebase</label><textarea id="cfg"></textarea>'}<p class="err" id="cerr"></p><div class="end"><button class="go" id="on">Activer le partage</button></div>`}
+ <h3 style="margin-top:24px">Copie de sauvegarde</h3><p>Copie ce texte pour changer d’appareil ou garder une sauvegarde. Il contient tout, sauf les vocaux, tes propres photos et tes recherches personnelles.</p><textarea id="exp" readonly>${esc(JSON.stringify({escapade:1,trips:S.trips.map(x=>({id:x.id})),items:S.items}))}</textarea><div class="end"><button id="ce">Copier mes données</button></div>
+ <label for="imp">Reprendre une sauvegarde</label><textarea id="imp" placeholder="Colle le texte ici"></textarea><p class="err" id="ierr"></p><div class="end"><button id="ci">Ajouter ces carnets</button></div>
+ <div class="end"><button class="txt" id="nm">Changer mon prénom</button><button id="fno">Fermer</button></div>`);
+ $('fno').onclick=()=>dlg.close();$('nm').onclick=()=>askName();$('ce').onclick=e=>copy($('exp').value,e.target);
+ $('ci').onclick=()=>{try{const o=JSON.parse($('imp').value);if(!o.escapade||!Array.isArray(o.trips))throw 0;let first;for(const x of o.trips){const src=o.items[x.id];if(!isObj(src))continue;const box={};for(const [k,v] of Object.entries(src))if(isObj(v)&&typeof v.t==='string')box[k]={...v,id:k};const id=S.trips.some(y=>y.id===x.id)?uid():x.id;S.trips.push({id});S.items[id]=box;first??=id}if(!first)throw 0;S.cur=first;save();dlg.close();draw();toast('Carnets ajoutés.')}catch{$('ierr').textContent='Ce texte n’est pas une sauvegarde complète. Recopie-le en entier.'}};
+ if($('cl'))$('cl').onclick=e=>copy($('lien').value,e.target);
+ if($('on'))$('on').onclick=async e=>{const c=S.cfg||readCfg($('cfg').value);if(!c)return $('cerr').textContent='Il manque des lignes. Recopie tout le bloc, de « const firebaseConfig » jusqu’à « }; ».';
+  if(!S.me)return askName(regler);
+  e.target.disabled=true;e.target.textContent='Connexion…';
+  try{await cloud.start(c);const n={id:t.id,code:uid()},b=cloud.db.batch();for(const i of Object.values(S.items[t.id]))if(!i.del)b.set(cloud.col(n).doc(i.id),JSON.parse(JSON.stringify(i)));
+   await Promise.race([b.commit(),new Promise((_,k)=>setTimeout(()=>k(Error('pas de réponse')),20000))]);S.cfg=c;t.code=n.code;save();for(const f of [...all('msg').filter(i=>i.voc).map(i=>i.id),...all('lieu').map(i=>i.photo?.id).filter(Boolean)])idb(o=>o.get(f)).then(d=>d&&cloud.voc(t,f,d)).catch(()=>{});cloud.listen(t);regler()}
+  catch(x){e.target.disabled=false;e.target.textContent='Réessayer';$('cerr').textContent=/permission/.test(x.code)?'Firebase refuse l’accès : colle les règles du guide dans Firestore, puis « Publier ».':/operation-not|configuration-not|admin-restricted/.test(x.code)?'Active la connexion « Anonyme » dans Firebase (Authentication).':'Le partage ne démarre pas : '+(x.code||x.message)}}
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.id)});
+document.addEventListener('input',e=>{if(e.target.id==='q'){ui.q=e.target.value;if($('res')){$('res').innerHTML=res();remplit()}else pins()}if(e.target.id==='txt')ui.draft=e.target.value});
+document.addEventListener('change',e=>{const k=e.target.id,v=e.target.value;if(k==='city'){if(v==='+'){draw();return A.ville()}ui.city=v;trouves=[];draw();va(v)}if(k==='maphoto'&&e.target.files[0])maPhoto(e.target.dataset.id,e.target.files[0]);if(k==='va'||k==='vb'){const o=k==='va'?'b':'a',m=k==='va'?'a':'b';if(ui[o]===v)ui[o]=ui[m];ui[m]=v;draw()}if(k==='plus'&&v){PV().circ=[...circ(),v];save();draw()}});
+document.addEventListener('submit',e=>{if(e.target.id!=='send')return;e.preventDefault();const t=$('txt').value.trim();if(!t)return;named(()=>{ui.draft='';envoie({txt:t});if(dlg.open)dlg.close();$('send').scrollIntoView({block:'end'});$('txt').focus()})});
+$('trip').onchange=e=>{if(e.target.value!=='+'){S.cur=e.target.value;ui.day=ui.city=ui.q=ui.type=ui.re='';save();return draw()}draw();
+ form('Nouveau carnet',[['name','Nom (Copenhague, week-end…)','text','req'],['start','Premier jour','date'],['end','Dernier jour','date'],['cur','Monnaie sur place','sel',CUR]],{cur:'EUR'},o=>{if(o.start&&o.end&&o.end<o.start)return'Le dernier jour est avant le premier.';const id=uid();S.trips.push({id});S.items[id]={};S.cur=id;ui.day='';put({id:'meta',t:'meta',ts:Date.now(),...o})})};
+$('more').onclick=regler;
+S.trips.forEach(purge);join();draw();cloud.open();
+addEventListener('hashchange',()=>{if(/^#i-/.test(location.hash)){join();draw();cloud.open()}});
+if(!TRIAL){
+ fetch('https://api.frankfurter.dev/v1/latest?base=EUR&symbols=JPY').then(r=>r.json()).then(r=>{if(r.rates?.JPY>0&&r.date>S.rateDay){S.rate=r.rates.JPY;S.rateDay=r.date;save();if(!dlg.open)draw()}}).catch(()=>{});
+ if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+}
+</script></body></html>
