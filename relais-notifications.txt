@@ -1,0 +1,178 @@
+/* Escapade : relais des notifications.
+   1. Colle tout ce texte dans script.google.com
+   2. Lance une fois la fonction « installer »
+   3. Déployer > Nouveau déploiement > Application Web > accès « Tout le monde »
+   Ce script garde l'adresse de notification de chaque appareil et les rappels à venir. */
+
+function installer() {
+  const P = PropertiesService.getScriptProperties();
+  if (!P.getProperty('CLE')) {
+    let graine = '';
+    for (let i = 0; i < 6; i++) graine += Utilities.getUuid();
+    const d = nombre(sha256(texte(graine))) % (N - 1n) + 1n;
+    P.setProperty('CLE', d.toString(16));
+  }
+  ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('minuteur').timeBased().everyMinutes(10).create();
+  UrlFetchApp.fetch('https://www.google.com/generate_204', { muteHttpExceptions: true });
+  console.log('C’est prêt. Passe au déploiement.');
+}
+
+function reponse(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet() {
+  const cle = PropertiesService.getScriptProperties().getProperty('CLE');
+  return reponse(cle ? { escapade: 1, cle: b64(clePublique(BigInt('0x' + cle))) } : { escapade: 1, erreur: 'installer' });
+}
+
+function doPost(e) {
+  try {
+    const q = JSON.parse(e.postData.contents), P = PropertiesService.getScriptProperties();
+    if (!/^[a-f0-9]{24}$/.test(q.v || '')) return reponse({ erreur: 'voyage' });
+    if (q.quoi === 'abonne') {
+      if (!permis(q.sub && q.sub.endpoint) || JSON.stringify(q.sub).length > 2000) return reponse({ erreur: 'appareil' });
+      const k = 'S_' + q.v + '_';
+      if (P.getKeys().filter(x => x.indexOf(k) === 0).length >= 40) return reponse({ erreur: 'trop d’appareils' });
+      P.setProperty(k + court(q.sub.endpoint), JSON.stringify({ endpoint: q.sub.endpoint, keys: { p256dh: q.sub.keys.p256dh, auth: q.sub.keys.auth } }));
+      return reponse({ ok: 1 });
+    }
+    if (q.quoi === 'stop') { P.deleteProperty('S_' + q.v + '_' + court(q.endpoint)); return reponse({ ok: 1 }); }
+    if (q.quoi === 'message') return reponse(envoyer(q.v, { titre: coupe(q.titre, 80), texte: coupe(q.texte, 160), v: q.v, onglet: 'chat' }, x => x.endpoint !== q.moi));
+    if (q.quoi === 'essai') return reponse(envoyer(q.v, { titre: 'Escapade', texte: 'Les notifications marchent sur cet appareil.', v: q.v, onglet: 'chat' }, x => x.endpoint === q.moi));
+    if (q.quoi === 'rappels') {
+      const l = (q.liste || []).slice(0, 120).map(x => [+x[0], coupe(x[1], 80), coupe(x[2], 160)]).filter(x => x[0] > 0);
+      const verrou = LockService.getScriptLock(); verrou.waitLock(20000);
+      try { ecrire(P, 'R_' + q.v, JSON.stringify(l)); } finally { verrou.releaseLock(); }
+      return reponse({ ok: 1 });
+    }
+    return reponse({ erreur: 'demande' });
+  } catch (x) { return reponse({ erreur: String(x).slice(0, 200) }); }
+}
+
+/* Toutes les 10 minutes : envoie les rappels arrivés à l'heure. */
+function minuteur() {
+  const P = PropertiesService.getScriptProperties(), fin = Date.now(), debut = Math.max(+P.getProperty('VU') || 0, fin - 3600000);
+  const verrou = LockService.getScriptLock(); verrou.waitLock(20000);
+  const aFaire = [];
+  try {
+    P.setProperty('VU', String(fin));
+    P.getKeys().filter(k => /^R_[a-f0-9]{24}_0$/.test(k)).forEach(k => {
+      const v = k.slice(2, 26);
+      JSON.parse(lire(P, 'R_' + v) || '[]').forEach(x => { if (x[0] > debut && x[0] <= fin) aFaire.push([v, x]); });
+    });
+  } finally { verrou.releaseLock(); }
+  aFaire.forEach(([v, x]) => envoyer(v, { titre: x[1], texte: x[2], v: v, onglet: 'prog' }, () => true));
+}
+
+/* ---- Rangement (une case ne peut pas dépasser 9 Ko) ---- */
+function ecrire(P, k, s) {
+  P.getKeys().filter(x => x.indexOf(k + '_') === 0).forEach(x => P.deleteProperty(x));
+  const o = {}; for (let i = 0; i === 0 || i * 2500 < s.length; i++) o[k + '_' + i] = s.slice(i * 2500, (i + 1) * 2500);
+  P.setProperties(o);
+}
+function lire(P, k) { let s = '', x; for (let i = 0; (x = P.getProperty(k + '_' + i)) != null; i++) s += x; return s; }
+
+/* ---- Envoi ---- */
+function permis(u) {
+  const m = /^https:\/\/([a-z0-9.-]+)\/\S+$/i.exec(u || ''); if (!m) return false;
+  const h = m[1].toLowerCase();
+  return h === 'fcm.googleapis.com' || h === 'updates.push.services.mozilla.com' || /\.push\.apple\.com$/.test(h) || /\.notify\.windows\.com$/.test(h);
+}
+function envoyer(v, contenu, choix) {
+  const P = PropertiesService.getScriptProperties(), d = BigInt('0x' + P.getProperty('CLE')), pub = b64(clePublique(d)), tout = P.getProperties(), jetons = {};
+  const k = 'S_' + v + '_', l = Object.keys(tout).filter(x => x.indexOf(k) === 0).map(x => ({ nom: x, s: JSON.parse(tout[x]) })).filter(x => choix(x.s));
+  if (!l.length) return { envoyes: 0, codes: [] };
+  const requete = (x, plein) => {
+    const aud = /^https:\/\/[^/]+/.exec(x.s.endpoint)[0], h = { TTL: '86400', Urgency: 'high' };
+    h.Authorization = 'vapid t=' + (jetons[aud] = jetons[aud] || jeton(aud, d)) + ', k=' + pub;
+    const r = { url: x.s.endpoint, method: 'post', headers: h, muteHttpExceptions: true };
+    if (plein) { h['Content-Encoding'] = 'aes128gcm'; r.contentType = 'application/octet-stream'; r.payload = signes(chiffrer(texte(JSON.stringify(contenu)), x.s.keys)); }
+    return r;
+  };
+  let codes = codesDe(l.map(x => requete(x, true)));
+  l.forEach((x, i) => {
+    if (codes[i] === 404 || codes[i] === 410) P.deleteProperty(x.nom);
+    else if (codes[i] < 200 || codes[i] > 299) codes[i] = codesDe([requete(x, false)])[0] + 1000 * (codes[i] || 1); // secours : notification sans texte
+  });
+  return { envoyes: codes.filter(c => c % 1000 >= 200 && c % 1000 < 300).length, codes: codes };
+}
+function codesDe(r) { try { return UrlFetchApp.fetchAll(r).map(x => x.getResponseCode()); } catch (e) { console.error(e); return r.map(() => 0); } }
+
+/* ---- Outils ---- */
+const coupe = (s, n) => String(s == null ? '' : s).slice(0, n);
+const texte = s => Utilities.newBlob(s).getBytes().map(b => b & 255);
+const signes = a => a.map(b => b > 127 ? b - 256 : b);
+const sha256 = a => Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, signes(a)).map(b => b & 255);
+const hmac = (cle, a) => Utilities.computeHmacSha256Signature(signes(a), signes(cle)).map(b => b & 255);
+const b64 = a => Utilities.base64EncodeWebSafe(signes(a)).replace(/=+$/, '');
+const deb64 = s => Utilities.base64DecodeWebSafe(s + '==='.slice((s.length + 3) % 4)).map(b => b & 255);
+const nombre = a => BigInt('0x' + a.map(b => ('0' + b.toString(16)).slice(-2)).join(''));
+const octets = (n, t) => { const h = n.toString(16).padStart(t * 2, '0'), a = []; for (let i = 0; i < t; i++) a.push(parseInt(h.substr(i * 2, 2), 16)); return a; };
+const court = s => sha256(texte(s)).slice(0, 12).map(b => ('0' + b.toString(16)).slice(-2)).join('');
+function hasard(n) { let a = []; while (a.length < n) a = a.concat(sha256(texte(Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid()))); return a.slice(0, n); }
+
+/* ---- Courbe P-256 ---- */
+const Q = 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn, N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
+const B = 0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604bn;
+const G = [0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296n, 0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5n];
+const mod = (a, m) => { const r = a % m; return r < 0n ? r + m : r; };
+function inverse(a, m) { let x = mod(a, m), y = m, u = 1n, v = 0n; while (x > 1n) { const q = y / x; [y, x] = [x, y - q * x]; [v, u] = [u, v - q * u]; } return mod(u, m); }
+function double_(p) {
+  const [x, y, z] = p; if (!z) return p;
+  const d = mod(z * z, Q), g = mod(y * y, Q), b = mod(x * g, Q), a = mod(3n * (x - d) * (x + d), Q), x3 = mod(a * a - 8n * b, Q);
+  return [x3, mod(a * (4n * b - x3) - 8n * g * g, Q), mod((y + z) * (y + z) - g - d, Q)];
+}
+function ajoute(p, r) { // r est un point simple (x, y)
+  if (!p[2]) return [r[0], r[1], 1n];
+  const [x, y, z] = p, zz = mod(z * z, Q), h = mod(r[0] * zz - x, Q), s = mod(r[1] * zz * z - y, Q);
+  if (!h) return s ? [1n, 1n, 0n] : double_(p);
+  const hh = mod(h * h, Q), c = mod(h * hh, Q), w = mod(x * hh, Q), x3 = mod(s * s - c - 2n * w, Q);
+  return [x3, mod(s * (w - x3) - y * c, Q), mod(z * h, Q)];
+}
+function multiplie(k, r) {
+  let p = [1n, 1n, 0n]; for (const b of k.toString(2)) { p = double_(p); if (b === '1') p = ajoute(p, r); }
+  const i = inverse(p[2], Q), ii = mod(i * i, Q); return [mod(p[0] * ii, Q), mod(p[1] * ii * i, Q)];
+}
+function clePublique(d) { const p = multiplie(d, G); return [4].concat(octets(p[0], 32), octets(p[1], 32)); }
+function jeton(aud, d) {
+  const t = b64(texte('{"typ":"JWT","alg":"ES256"}')) + '.' + b64(texte(JSON.stringify({ aud: aud, exp: Math.floor(Date.now() / 1000) + 43200, sub: 'https://github.com' })));
+  const e = nombre(sha256(texte(t)));
+  for (;;) {
+    const k = nombre(hasard(40)) % (N - 1n) + 1n, r = mod(multiplie(k, G)[0], N); if (!r) continue;
+    const s = mod(inverse(k, N) * (e + r * d), N); if (s) return t + '.' + b64(octets(r, 32).concat(octets(s, 32)));
+  }
+}
+
+/* ---- Chiffrement du texte (RFC 8291) ---- */
+function chiffrer(clair, cles, essai) {
+  const recu = deb64(cles.p256dh), auth = deb64(cles.auth), X = nombre(recu.slice(1, 33)), Y = nombre(recu.slice(33, 65));
+  if (recu.length !== 65 || recu[0] !== 4 || mod(Y * Y - X * X * X + 3n * X - B, Q)) throw new Error('clé d’appareil');
+  const d = essai ? essai.d : nombre(hasard(40)) % (N - 1n) + 1n, sel = essai ? essai.sel : hasard(16), pub = clePublique(d), secret = octets(multiplie(d, [X, Y])[0], 32);
+  const ikm = hmac(hmac(auth, secret), texte('WebPush: info').concat([0], recu, pub, [1])), prk = hmac(sel, ikm);
+  const cle = hmac(prk, texte('Content-Encoding: aes128gcm').concat([0, 1])).slice(0, 16), iv = hmac(prk, texte('Content-Encoding: nonce').concat([0, 1])).slice(0, 12);
+  return sel.concat([0, 0, 16, 0, 65], pub, gcm(cle, iv, clair.concat([2])));
+}
+let SB; const x2 = a => (a << 1 ^ (a & 128 ? 27 : 0)) & 255;
+function boite() { // table de l'AES
+  SB = []; let p = 1, q = 1; do { p = p ^ x2(p); q ^= q << 1; q ^= q << 2; q ^= q << 4; q &= 255; if (q & 128) q ^= 9; const r = n => (q << n | q >> 8 - n) & 255; SB[p] = q ^ r(1) ^ r(2) ^ r(3) ^ r(4) ^ 99; } while (p !== 1); SB[0] = 99;
+}
+function etend(k) { if (!SB) boite(); const w = k.slice(); let c = 1; for (let i = 16; i < 176; i += 4) { let t = w.slice(i - 4, i); if (i % 16 === 0) { t = [SB[t[1]] ^ c, SB[t[2]], SB[t[3]], SB[t[0]]]; c = x2(c); } for (let j = 0; j < 4; j++) w.push(w[i - 16 + j] ^ t[j]); } return w; }
+function bloc(w, a) {
+  let s = a.map((b, i) => b ^ w[i]);
+  for (let n = 1; n <= 10; n++) {
+    s = s.map((_, i) => SB[s[(i + 4 * (i % 4)) % 16]]);
+    if (n < 10) for (let c = 0; c < 16; c += 4) { const [e, f, g, h] = s.slice(c, c + 4), t = e ^ f ^ g ^ h; s[c] = e ^ t ^ x2(e ^ f); s[c + 1] = f ^ t ^ x2(f ^ g); s[c + 2] = g ^ t ^ x2(g ^ h); s[c + 3] = h ^ t ^ x2(h ^ e); }
+    s = s.map((b, i) => b ^ w[n * 16 + i]);
+  }
+  return s;
+}
+function gcm(cle, iv, m) {
+  const w = etend(cle), H = nombre(bloc(w, Array(16).fill(0))), R = 0xe1n << 120n, ctr = n => bloc(w, iv.concat([n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255]));
+  const c = []; for (let i = 0; i < m.length; i += 16) { const f = ctr(2 + i / 16); for (let j = i; j < Math.min(i + 16, m.length); j++) c.push(m[j] ^ f[j - i]); }
+  const fois = x => { let z = 0n, v = H; for (let i = 127n; i >= 0n; i--) { if (x >> i & 1n) z ^= v; v = v & 1n ? v >> 1n ^ R : v >> 1n; } return z; };
+  let y = 0n; const a = c.concat(Array((16 - c.length % 16) % 16).fill(0), octets(BigInt(c.length * 8), 16));
+  for (let i = 0; i < a.length; i += 16) y = fois(y ^ nombre(a.slice(i, i + 16)));
+  const t = ctr(1); return c.concat(octets(y, 16).map((b, i) => b ^ t[i]));
+}
